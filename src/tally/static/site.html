@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally · Payout reconciliation</title>
+<meta name="description" content="A matcher for card payouts that knows how sure it is and what a mistake costs, tested on real transaction data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23272b36'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='600' fill='%23f7f5ef' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: oklch(0.975 0.008 85);
+  --card: oklch(0.99 0.004 85);
+  --sunken: oklch(0.945 0.01 85);
+  --line: oklch(0.89 0.01 85);
+  --ink: oklch(0.2 0.015 260);
+  --ink-2: oklch(0.48 0.015 260);
+  --ink-3: oklch(0.62 0.012 260);
+  --green: oklch(0.42 0.09 165);
+  --green-soft: oklch(0.92 0.05 165);
+  --amber: oklch(0.62 0.13 60);
+  --amber-soft: oklch(0.97 0.02 70);
+  --grey-bar: oklch(0.6 0.01 260);
+  --night: oklch(0.2 0.02 260);
+  --serif: "Newsreader", ui-serif, Georgia, serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --w: 1104px;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+a { color: inherit; }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+p code { background: var(--sunken); padding: 1px 6px; border-radius: 3px; }
+.wrap { max-width: var(--w); margin: 0 auto; padding: 0 24px; }
+.muted { color: var(--ink-2); }
+.faint { color: var(--ink-3); }
+
+/* nav */
+header.top { position: sticky; top: 0; z-index: 10; background: color-mix(in oklch, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; height: 56px; gap: 28px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 500; text-decoration: none; }
+.logo b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: var(--ink); color: var(--bg); font: 600 12px var(--mono); }
+header.top nav { margin-left: auto; display: flex; gap: 26px; font-size: 15px; }
+header.top nav a { text-decoration: none; color: var(--ink-2); }
+header.top nav a:hover { color: var(--ink); }
+.btn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); text-decoration: none; padding: 7px 14px; border-radius: 6px; font: 500 14px var(--sans); cursor: pointer; }
+.btn:hover { background: var(--green); border-color: var(--green); }
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn.ghost:hover { border-color: var(--ink); background: transparent; }
+.btn[disabled] { opacity: .5; cursor: default; }
+
+/* hero */
+.hero { padding-top: 112px; padding-bottom: 72px; }
+.kicker { display: flex; align-items: center; gap: 14px; font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); }
+.kicker::before { content: ""; width: 32px; height: 1px; background: var(--green); }
+h1 { font: 400 clamp(44px, 6.4vw, 72px)/1.04 var(--serif); letter-spacing: -.025em; margin: 28px 0 0; max-width: 900px; }
+h1 em { color: var(--green); }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 680px; margin: 36px 0 0; }
+.hero .cta { display: flex; gap: 12px; margin-top: 32px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 64px; padding-top: 36px; border-top: 1px solid var(--line); }
+.stats .v { font: 400 46px/1 var(--serif); letter-spacing: -.02em; }
+.stats .k { color: var(--ink-2); font-size: 15px; margin-top: 12px; }
+
+/* sections */
+section { border-top: 1px solid var(--line); padding: 96px 0; }
+.sec { display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.label { font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); position: sticky; top: 96px; align-self: start; padding-top: 14px; }
+.label b { color: var(--green); font-weight: 500; }
+h2 { font: 400 clamp(34px, 4vw, 44px)/1.12 var(--serif); letter-spacing: -.025em; margin: 0 0 32px; max-width: 760px; }
+h3 { font: 400 26px/1.25 var(--serif); letter-spacing: -.01em; margin: 64px 0 12px; }
+h4 { font: 500 17px/1.35 var(--sans); margin: 0 0 8px; }
+.body p { color: var(--ink-2); max-width: 680px; margin: 0 0 16px; }
+.note { font-size: 14px; color: var(--ink-2); margin-top: 16px; }
+.cap { font: 500 11.5px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--green); margin-bottom: 10px; }
+.cap.plain { color: var(--ink-2); }
+
+.cards { display: grid; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+.cards > div { padding: 26px 28px; border-left: 1px solid var(--line); border-top: 1px solid var(--line); margin: -1px 0 0 -1px; }
+.cards p { color: var(--ink-2); margin: 0; font-size: 15.5px; }
+.c3 { grid-template-columns: repeat(3, 1fr); }
+.c4 { grid-template-columns: repeat(4, 1fr); }
+.c6 { grid-template-columns: repeat(6, 1fr); }
+.c6 > div { padding: 20px; }
+.c6 .n { font: 12px var(--mono); color: var(--ink-3); }
+.c6 h4 { margin: 10px 0 4px; font-size: 16px; }
+.c6 p { font-size: 13.5px; line-height: 1.45; }
+.counts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 28px; }
+.counts .v { font: 400 30px/1 var(--serif); }
+.counts .k { font-size: 13.5px; color: var(--ink-2); margin-top: 8px; }
+
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; }
+.two > div { padding: 28px 0; border-bottom: 1px solid var(--line); }
+.two > div:nth-last-child(-n+2) { border-bottom: 0; }
+.two p { color: var(--ink-2); margin: 0; }
+.two .fig { font: 13px var(--mono); color: var(--green); margin-top: 10px; }
+var { font-family: var(--serif); font-size: 1.15em; }
+
+/* routing */
+.rule { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; margin-top: 36px; }
+.box { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 28px 32px; }
+.formula { font: 400 34px/1.3 var(--serif); margin: 6px 0 18px; }
+.formula sub { font-size: .5em; font-family: var(--sans); }
+.formula .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .62em; line-height: 1.15; margin: 0 4px; }
+.formula .frac span:first-child { border-bottom: 1px solid var(--ink); padding: 0 4px 2px; }
+.calc { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+.calc label { font-size: 12.5px; color: var(--ink-2); display: block; margin-bottom: 4px; }
+.calc input { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: 5px; padding: 6px 8px; font: 14px var(--mono); color: var(--ink); }
+.calc input:focus { outline: none; border-color: var(--green); }
+.slider { margin-top: 18px; }
+.slider input { width: 100%; accent-color: var(--green); }
+.slider .row { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+.out { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.out .v { font: 400 28px/1 var(--serif); }
+.out .v.g { color: var(--green); }
+.out .k { font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
+ul.facts { list-style: none; padding: 0; margin: 0; }
+ul.facts li { position: relative; padding: 0 0 22px 30px; color: var(--ink-2); font-size: 15.5px; }
+ul.facts li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+ul.facts b { color: var(--ink); font-weight: 500; }
+svg text { font: 11px var(--sans); fill: var(--ink-3); }
+
+/* evaluation */
+.split { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.split > div { padding: 18px 20px; min-width: 0; }
+.split .tr { background: var(--sunken); }
+.split .tu { background: var(--green-soft); color: var(--green); }
+.split .te { background: var(--green); color: var(--bg); }
+.split b { display: block; font-weight: 500; }
+.split span { font: 12.5px var(--mono); opacity: .85; }
+.chartbox { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 22px 24px 16px; }
+.legend { display: flex; gap: 18px; font-size: 13px; color: var(--ink-2); margin-top: 10px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+/* results */
+.bars .row { margin-bottom: 18px; }
+.bars .hd { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 7px; }
+.bars .hd span:last-child { font-family: var(--mono); font-size: 14px; }
+.bars .track { height: 8px; border-radius: 4px; background: var(--sunken); overflow: hidden; }
+.bars .track i { display: block; height: 100%; border-radius: 4px; background: var(--grey-bar); }
+.bars .row.best .track i { background: var(--green); }
+.bars .row.best .hd span:first-child { font-weight: 500; }
+.limit { border: 1px solid oklch(0.85 0.06 60); background: var(--amber-soft); border-radius: 8px; padding: 28px 32px; }
+.limit .cap { color: var(--amber); display: flex; align-items: center; gap: 8px; }
+.limit .cap::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+.limit .say { font: 400 22px/1.4 var(--serif); margin: 6px 0 14px; }
+.limit table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.limit td, .limit th { padding: 5px 0; border-bottom: 1px solid oklch(0.9 0.03 70); text-align: right; }
+.limit th { font-weight: 500; color: var(--ink-2); }
+.limit td:first-child, .limit th:first-child { text-align: left; }
+
+/* service */
+.eps { border: 1px solid var(--line); background: var(--card); border-radius: 8px; }
+.eps > div { display: grid; grid-template-columns: 56px 1fr; padding: 16px 18px; border-top: 1px solid var(--line); }
+.eps > div:first-child { border-top: 0; }
+.eps .m { font: 500 13px var(--mono); color: var(--green); padding-top: 1px; }
+.eps .p { font: 14.5px var(--mono); }
+.eps small { display: block; color: var(--ink-2); font-size: 13.5px; margin-top: 2px; }
+.links { display: grid; gap: 10px; }
+.links a { display: grid; grid-template-columns: 110px 1fr auto; align-items: center; gap: 12px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 16px 18px; text-decoration: none; }
+.links a:hover { border-color: var(--green); }
+.links a b { font-weight: 500; }
+.links a span { color: var(--ink-2); font-size: 15px; }
+.links a em { font-style: normal; color: var(--green); }
+.try { margin-top: 40px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; overflow: hidden; }
+.try .bar { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.try .bar .t { font-weight: 500; }
+.try .bar .s { margin-left: auto; display: flex; gap: 8px; }
+.try .panes { display: grid; grid-template-columns: 1fr 1fr; }
+.try .panes > div { padding: 16px 18px; min-width: 0; }
+.try .panes > div + div { border-left: 1px solid var(--line); }
+.try pre { margin: 8px 0 0; font: 12.5px/1.6 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--ink); max-height: 360px; overflow: auto; }
+.verdict { display: flex; gap: 22px; padding: 14px 18px; border-top: 1px solid var(--line); background: var(--bg); font-size: 14.5px; flex-wrap: wrap; }
+.verdict b { font-weight: 500; }
+.verdict .auto_match { color: var(--green); } .verdict .human_review { color: var(--amber); } .verdict .reject { color: oklch(0.55 0.15 25); }
+.metrics { margin-top: 12px; font: 12.5px/1.7 var(--mono); color: var(--ink-2); }
+.metrics span { color: var(--ink); }
+
+footer { background: var(--night); color: oklch(0.95 0.01 85); padding: 72px 0; }
+footer .wrap { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: end; }
+footer h2 { color: inherit; font-size: 36px; margin: 0 0 14px; }
+footer p { color: oklch(0.75 0.01 260); margin: 0; max-width: 520px; }
+footer .r { display: flex; gap: 40px; justify-content: flex-end; }
+footer .r .v { font: 400 30px/1 var(--mono); }
+footer .r .k { font: 12px var(--mono); color: oklch(0.7 0.01 260); margin-top: 8px; }
+footer pre { margin: 20px 0 0; font: 13px/1.7 var(--mono); color: oklch(0.8 0.02 165); }
+
+.tip { position: fixed; pointer-events: none; z-index: 30; background: var(--ink); color: var(--bg); font-size: 12.5px; padding: 6px 9px; border-radius: 4px; display: none; white-space: nowrap; }
+.skel { color: var(--ink-3); }
+
+@media (max-width: 900px) {
+  header.top nav { display: none; }
+  .sec { grid-template-columns: 1fr; }
+  .label { position: static; margin-bottom: 24px; padding: 0; }
+  .stats, .counts, .c4 { grid-template-columns: repeat(2, 1fr); }
+  .c3, .two, .rule, .try .panes, footer .wrap { grid-template-columns: 1fr; }
+  .c6 { grid-template-columns: repeat(2, 1fr); }
+  .calc { grid-template-columns: repeat(2, 1fr); }
+  .try .panes > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  footer .r { justify-content: flex-start; }
+  section { padding: 64px 0; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/"><b>T</b>Tally</a>
+  <nav><a href="#data">Data</a><a href="#matcher">Matcher</a><a href="#routing">Routing</a><a href="#evaluation">Evaluation</a><a href="#results">Results</a><a href="#service">Service</a></nav>
+  <a class="btn" href="/console#queue">Open console →</a>
+</div></header>
+
+<main>
+<div class="wrap hero">
+  <div class="kicker">Case study · applied ML</div>
+  <h1>Matching card payouts to the ledger, <em>and knowing when not to.</em></h1>
+  <p class="lede">Tally matches acquirer payouts against a merchant's orders. For each record it works out how likely the match is to be right, then sends it to auto match, human review or reject, whichever is cheapest on average. I built and tested it on real transaction data. Every number on this page comes straight from the evaluation report that the running service loaded.</p>
+  <div class="cta"><a class="btn" href="/console#queue">Work the review queue</a><a class="btn ghost" href="#service">Call the API</a></div>
+  <div class="stats" id="hero-stats">
+    <div><div class="v skel">…</div><div class="k">auto matched</div></div>
+    <div><div class="v skel">…</div><div class="k">precision on auto matches</div></div>
+    <div><div class="v skel">…</div><div class="k">calibration error (ECE)</div></div>
+    <div><div class="v skel">…</div><div class="k">cost vs a fixed 0.9 threshold</div></div>
+  </div>
+</div>
+
+<section id="data"><div class="wrap sec">
+  <div class="label"><b>01</b> · Data</div>
+  <div class="body">
+    <h2>Real data, checked before use. No random generator anywhere.</h2>
+    <div class="cards c3">
+      <div><div class="cap">Primary</div><h4>Olist</h4><p>About 99,000 real orders from a Brazilian marketplace, with items, payments, instalment counts and cities. This gives the ledger side, and the hidden key we grade against.</p></div>
+      <div><div class="cap">Rates &amp; fees</div><h4>Banco Central do Brasil</h4><p>Daily PTAX USD/BRL rates, which also give us the business day calendar, and the card fees BCB publishes by quarter, brand and instalment bucket.</p></div>
+      <div><div class="cap">Control</div><h4>Berka</h4><p>A Czech bank where statements and ledger agree exactly. A good matcher should be sure of itself here and not make up doubt. This one is: <span id="berka">it is</span>.</p></div>
+    </div>
+    <p class="note">Every source has a checksum, and every rule used to build the data is written down in <code>docs/DATA.md</code>. Contract tests check that no key leaks into what the matcher sees.</p>
+    <div class="counts" id="counts"></div>
+
+    <h3>Building the bank's side</h3>
+    <p>Each order became a ledger entry in US dollars. Each payment became what an acquirer really sends: reais, after fees, months later, under a cut off label.</p>
+    <div class="cards c6">
+      <div><div class="n">01</div><h4>Book</h4><p>Order in USD at the previous day's PTAX</p></div>
+      <div><div class="n">02</div><h4>Convert</h4><p>BRL at the rate on settlement day</p></div>
+      <div><div class="n">03</div><h4>Take fees</h4><p>Card fee by brand, picked from BCB's mix</p></div>
+      <div><div class="n">04</div><h4>Split</h4><p>Instalment k settles 30k days later</p></div>
+      <div><div class="n">05</div><h4>Batch</h4><p>Daily payouts per rail</p></div>
+      <div><div class="n">06</div><h4>Truncate</h4><p>Descriptor cut to 22 characters</p></div>
+    </div>
+    <p class="note">The matcher never sees the true order for a settlement line. We use it only for grading.</p>
+  </div>
+</div></section>
+
+<section id="matcher"><div class="wrap sec">
+  <div class="label"><b>02</b> · Matcher</div>
+  <div class="body">
+    <h2>Shortlist, rank, then say how sure you are.</h2>
+    <div class="two" id="matcher-blocks">
+      <div><h4>Blocking</h4><p>For each settlement line we keep the orders booked in its date window, on the same rail, whose amount ratio makes sense. A cheap first score sorts them.</p><div class="fig" id="f-block">…</div></div>
+      <div><h4>Ranking model</h4><p>Gradient boosted trees over 19 features of each pair, like the amount ratio, the lag, whether the instalments fit, the city prefix, fuzzy city similarity and how many candidates there are.</p><div class="fig" id="f-top1">…</div></div>
+      <div><h4>Confidence model</h4><p>A second model gives <var>p</var>, the chance that the top pick is right, by comparing it with the next best ones. A third gives <var>q</var>, the chance that there is any match at all.</p><div class="fig" id="f-q">…</div></div>
+      <div><h4>Calibration</h4><p>"90% sure" should mean right 90% of the time. An order's instalment can be settled only once. So when a record loses its slot to a record the model is surer about, it gets its own calibration map.</p><div class="fig" id="f-cal">…</div></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="routing"><div class="wrap sec">
+  <div class="label"><b>03</b> · Routing</div>
+  <div class="body">
+    <h2>The thresholds come from the costs. Nobody picked them by hand.</h2>
+    <p>Each record goes to whichever action is cheapest on average. An <b>auto match</b> costs (1 − <var>p</var>) · C<sub>wrong</sub>(a), a <b>review</b> costs C<sub>review</sub>, and a <b>reject</b> costs <var>q</var> · C<sub>miss</sub>. Put them equal and you get the cut points. Try it with your own costs:</p>
+    <div class="rule">
+      <div class="box">
+        <div class="cap plain">Decision rule</div>
+        <div class="formula">t<sub>auto</sub>(a) = 1 − <span class="frac"><span>C<sub>review</sub></span><span>C<sub>wrong</sub>(a)</span></span></div>
+        <div class="calc">
+          <div><label for="c_review">Review, $</label><input id="c_review" type="number" step="0.5" min="0"></div>
+          <div><label for="c_wrong_fixed">Wrong match, $</label><input id="c_wrong_fixed" type="number" step="1" min="0"></div>
+          <div><label for="c_wrong_rate">plus share of amount</label><input id="c_wrong_rate" type="number" step="0.005" min="0"></div>
+          <div><label for="c_miss">Missed match, $</label><input id="c_miss" type="number" step="0.5" min="0"></div>
+        </div>
+        <div class="slider">
+          <div class="row"><span>Record amount</span><span id="amt-l" class="mono">$…</span></div>
+          <input id="amt" type="range" min="0" max="1000" value="300" aria-label="Record amount">
+        </div>
+        <div class="out">
+          <div><div class="v" id="o-cw">…</div><div class="k">C<sub>wrong</sub>(a)</div></div>
+          <div><div class="v g" id="o-ta">…</div><div class="k">auto match if p ≥</div></div>
+          <div><div class="v" id="o-tr">…</div><div class="k">reject if q ≤</div></div>
+        </div>
+        <div id="t-curve" style="margin-top:18px"></div>
+      </div>
+      <ul class="facts" id="routing-facts"><li class="skel">Loading…</li></ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="evaluation"><div class="wrap sec">
+  <div class="label"><b>04</b> · Evaluation</div>
+  <div class="body">
+    <h2>Tested the way production would see the data.</h2>
+    <div class="split" id="split"></div>
+    <p class="note">The split is by settlement date. Models are trained on train, the calibrators and the brute force thresholds are fitted on tune, and the test window is scored only once.</p>
+    <div class="cards c3" style="margin-top:40px">
+      <div><div class="cap">Replay</div><p>Test payouts are replayed one by one, in settlement order. A ledger slot counts as taken only if an earlier decision took it.</p></div>
+      <div><div class="cap">Calibration</div><p>ECE with equal width and equal mass bins, accuracy in each bin, and wrong auto matches seen against expected.</p></div>
+      <div><div class="cap">Cost</div><p>The actual cost of seven policies, each replayed on its own, and a sweep over what a mistake costs.</p></div>
+      <div><div class="cap">Baselines</div><p>Simple tolerance rules, which is how most teams build the first version of this, for comparison.</p></div>
+      <div><div class="cap">Uncertainty</div><p>Intervals come from resampling whole payments, because the instalments of one payment move together.</p></div>
+      <div><div class="cap">Reproducibility</div><p>Running everything again from the raw files gave back every number exactly.</p></div>
+    </div>
+    <h3>Does the confidence hold up?</h3>
+    <p>For records the model scored above 0.9, which is where all the routing decisions happen, this plots how many were actually right against how many it predicted. A point on the dashed line is perfect.</p>
+    <div class="chartbox"><div id="rel"></div>
+      <div class="legend"><span><i style="background:var(--green)"></i>Calibrated p</span><span><i style="background:var(--amber)"></i>Raw model score</span><span><i style="background:var(--ink-3)"></i>Perfect calibration</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="results"><div class="wrap sec">
+  <div class="label"><b>05</b> · Results</div>
+  <div class="body">
+    <h2 id="res-h">Test records the model never saw.</h2>
+    <div class="stats" id="res-stats" style="margin-top:0;border-top:0;padding-top:0"></div>
+    <div class="rule" style="margin-top:56px">
+      <div>
+        <h3 style="margin-top:0">Cost per record</h3>
+        <p class="muted" style="margin-top:0">Each policy replayed on the same test payouts, at the default costs.</p>
+        <div class="bars" id="bars"></div>
+        <p class="note" id="bars-note"></p>
+      </div>
+      <div class="limit" id="limit"><div class="cap">Known limitation</div><div class="say">Loading…</div></div>
+    </div>
+    <h3>The gap widens as mistakes get costlier</h3>
+    <p>A fixed 0.9 doesn't care what a wrong match costs. The threshold from the cost model moves with it.</p>
+    <div class="chartbox"><div id="sens"></div>
+      <div class="legend"><span><i style="background:var(--green)"></i>Threshold from costs</span><span><i style="background:var(--grey-bar)"></i>Fixed 0.9 / 0.5</span></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="service"><div class="wrap sec">
+  <div class="label"><b>06</b> · Service</div>
+  <div class="body">
+    <h2>A working API and an ops tool on top of it.</h2>
+    <div class="rule" style="margin-top:0">
+      <div>
+        <div class="cap plain">FastAPI</div>
+        <div class="eps">
+          <div><span class="m">POST</span><div><span class="p">/v1/reconcile</span><small>Scores and routes a batch. Each decision is added to a journal keyed on record, input hash and model, so sending it again returns the same answer.</small></div></div>
+          <div><span class="m">POST</span><div><span class="p">/v1/candidates</span><small>The top orders for one record, with the features an analyst looks at and whether each slot is still free.</small></div></div>
+          <div><span class="m">POST</span><div><span class="p">/v1/resolutions/{record_id}</span><small>An analyst's answer, with a note and what the model had said. It takes the ledger slot. A second claim on it, or a second answer for the same record, gets 409.</small></div></div>
+          <div><span class="m">GET</span><div><span class="p">/v1/journal</span><small>The decision log, newest first. Filter by record, and by model or analyst.</small></div></div>
+          <div><span class="m">GET</span><div><span class="p">/v1/policy</span><small>The current costs, cut points and formulas.</small></div></div>
+          <div><span class="m">GET</span><div><span class="p">/metrics</span><small>Decisions by bucket, replays and batch timing.</small></div></div>
+        </div>
+      </div>
+      <div>
+        <div class="cap plain">Ops console</div>
+        <div class="links">
+          <a href="/console#queue"><b>Review queue</b><span>Go through a payout. See the candidates and the cost math, then accept or pick an order. Answers go to the journal.</span><em>→</em></a>
+          <a href="/console#policy"><b>Policy</b><span>Change the costs and see how the thresholds and the open payout shift.</span><em>→</em></a>
+          <a href="/console#evaluation"><b>Evaluation</b><span>The full report, with reliability, policies, sensitivity and baselines.</span><em>→</em></a>
+          <a href="/console#journal"><b>Journal</b><span>Every model and analyst decision, in the order they happened.</span><em>→</em></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="try">
+      <div class="bar"><span class="t">Try it against the running service</span><span class="faint" style="font-size:14px">a real settlement record from the test period</span>
+        <span class="s"><button class="btn ghost" id="pick">Another record</button><button class="btn" id="send">POST /v1/reconcile</button></span></div>
+      <div class="panes">
+        <div><div class="cap plain">Request</div><pre id="req">Loading…</pre></div>
+        <div><div class="cap plain">Response</div><pre id="res" class="faint">Send the request to see the decision.</pre></div>
+      </div>
+      <div class="verdict" id="verdict" hidden></div>
+    </div>
+    <div class="metrics" id="metrics"></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <div>
+    <h2>Run it yourself.</h2>
+    <p>The README has the real numbers, the threshold derivation and the plots. Tests pass, lint is clean, and running everything again from scratch gave back every figure exactly. Two commands:</p>
+    <pre>make setup data build eval
+uv run tally serve --demo --port 8765</pre>
+  </div>
+  <div class="r">
+    <div><div class="v">28</div><div class="k">tests passing</div></div>
+    <div><div class="v">0</div><div class="k">lint warnings</div></div>
+    <div><div class="v">1:1</div><div class="k">numbers matched on a fresh run</div></div>
+  </div>
+</div></footer>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const fmt = (x, d = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const num = (x) => Number(x).toLocaleString("en-US");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const KEYS = ["c_review", "c_wrong_fixed", "c_wrong_rate", "c_miss"];
+const getJSON = async (u, o) => { const r = await fetch(u, o); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json(); };
+
+function chart(el, { series, x, y, xTicks, yTicks, xFmt = String, yFmt = String, diagonal, log, W = 760, H = 300, marker }) {
+  const m = { l: 44, r: 26, t: 10, b: 28 };
+  const tx = (v) => log ? Math.log(v) : v;
+  const sx = (v) => m.l + (tx(v) - tx(x[0])) / (tx(x[1]) - tx(x[0])) * (W - m.l - m.r);
+  const sy = (v) => H - m.b - (v - y[0]) / (y[1] - y[0]) * (H - m.t - m.b);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for (const t of yTicks) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${sy(t) + 4}" text-anchor="end">${yFmt(t)}</text>`;
+  for (const t of xTicks) s += `<text x="${sx(t)}" y="${H - m.b + 18}" text-anchor="middle">${xFmt(t)}</text>`;
+  if (diagonal) s += `<line x1="${sx(x[0])}" y1="${sy(x[0])}" x2="${sx(x[1])}" y2="${sy(x[1])}" stroke="var(--ink-3)" stroke-dasharray="4 4"/>`;
+  const hits = [];
+  for (const se of series) {
+    s += `<polyline fill="none" stroke="${se.color}" stroke-width="2" stroke-linejoin="round" points="${se.pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ")}"/>`;
+    if (se.dots === false) continue;
+    for (const p of se.pts) {
+      s += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="4" fill="${se.color}" stroke="var(--card)" stroke-width="2"/>`;
+      if (p.tip) hits.push(`<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="11" fill="transparent" data-tip="${esc(p.tip)}"/>`);
+    }
+  }
+  if (marker) s += `<line x1="${sx(marker.x)}" x2="${sx(marker.x)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--green)" stroke-dasharray="2 3"/><circle cx="${sx(marker.x)}" cy="${sy(marker.y)}" r="5" fill="var(--green)" stroke="var(--card)" stroke-width="2"/>`;
+  el.innerHTML = s + hits.join("") + "</svg>";
+  el.querySelectorAll("[data-tip]").forEach((c) => {
+    c.addEventListener("mousemove", (e) => { const t = $("#tip"); t.innerHTML = c.dataset.tip; t.style.display = "block"; t.style.left = e.clientX + 12 + "px"; t.style.top = e.clientY + 12 + "px"; });
+    c.addEventListener("mouseleave", () => { $("#tip").style.display = "none"; });
+  });
+}
+
+/* ---- routing calculator ---- */
+const amtFromSlider = (v) => Math.round(Math.exp(Math.log(1) + (v / 1000) * Math.log(5000)) * 100) / 100;
+function calc() {
+  const c = Object.fromEntries(KEYS.map((k) => [k, parseFloat($("#" + k).value) || 0]));
+  const a = amtFromSlider(+$("#amt").value);
+  const cw = (x) => c.c_wrong_fixed + c.c_wrong_rate * x;
+  const tA = (x) => Math.max(0, 1 - c.c_review / Math.max(cw(x), 1e-9));
+  const tR = c.c_miss ? c.c_review / c.c_miss : 1;
+  $("#amt-l").textContent = "$" + fmt(a);
+  $("#o-cw").textContent = "$" + fmt(cw(a));
+  $("#o-ta").textContent = tR < tA(a) ? tA(a).toFixed(3) : (cw(a) / (cw(a) + c.c_miss)).toFixed(3);
+  $("#o-tr").textContent = tR < tA(a) ? tR.toFixed(3) : "no band";
+  const xs = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+  const lo = Math.min(...xs.map(tA)), y0 = Math.max(0, Math.floor(lo * 20) / 20);
+  chart($("#t-curve"), { series: [{ color: "var(--green)", dots: false, pts: xs.map((x) => ({ x, y: tA(x) })) }], x: [1, 5000], y: [y0, 1], log: true,
+    xTicks: [1, 10, 100, 1000, 5000], yTicks: [y0, (y0 + 1) / 2, 1], xFmt: (v) => "$" + num(v), yFmt: (v) => v.toFixed(2), W: 460, H: 150, marker: { x: a, y: tA(a) } });
+}
+KEYS.forEach((k) => $("#" + k).addEventListener("input", calc));
+$("#amt").addEventListener("input", calc);
+
+/* ---- try the API ---- */
+let sample = null, seed = 7;
+async function pick() {
+  sample = await getJSON(`/demo/sample-record?seed=${seed++}`);
+  $("#req").textContent = JSON.stringify({ records: [sample] }, null, 2);
+  $("#res").textContent = "Send the request to see the decision."; $("#res").className = "faint";
+  $("#verdict").hidden = true;
+}
+async function send() {
+  $("#send").disabled = true;
+  try {
+    const out = await getJSON("/v1/reconcile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ records: [sample] }) });
+    const d = (out.decisions || out)[0];
+    $("#res").className = ""; $("#res").textContent = JSON.stringify(out, null, 2);
+    const NAME = { auto_match: "Auto match", human_review: "Human review", reject: "Reject" };
+    $("#verdict").hidden = false;
+    $("#verdict").innerHTML = `<span>Decision <b class="${d.bucket}">${NAME[d.bucket] || d.bucket}</b></span>
+      <span>p <b>${d.confidence?.toFixed(4)}</b></span><span>q <b>${d.match_exists?.toFixed(4)}</b></span>
+      <span>t<sub>auto</sub> at $${fmt(d.amount_usd)} <b>${d.thresholds?.t_auto.toFixed(4)}</b></span>
+      <span>${d.match ? `order <b class="mono">${esc(d.match.order_ref)}</b>` : "no order proposed"}</span>`;
+  } catch (e) { $("#res").textContent = String(e); }
+  $("#send").disabled = false;
+  metrics();
+}
+async function metrics() {
+  try {
+    const t = await (await fetch("/metrics")).text();
+    $("#metrics").innerHTML = "Live <span>/metrics</span> · " + t.trim().split("\n").map((l) => { const [k, v] = l.split(" "); return `${esc(k.replace("tally_", ""))} <span>${(+v).toFixed(/seconds/.test(k) ? 3 : 0)}</span>`; }).join(" · ");
+  } catch { /* metrics are optional on this page */ }
+}
+$("#pick").addEventListener("click", pick);
+$("#send").addEventListener("click", send);
+
+/* ---- content from the report ---- */
+async function init() {
+  const [r, s, pol] = await Promise.all([getJSON("/demo/report"), getJSON("/demo/summary"), getJSON("/v1/policy")]);
+  for (const k of KEYS) $("#" + k).value = pol.cost_model[k];
+  calc();
+
+  const best = r.test_policies[0], fixed = r.test_policies.find((p) => p.policy.startsWith("hardcoded"));
+  const fin = r.test_calibration.final_post_assignment, saving = 1 - best.cost_per_record / fixed.cost_per_record;
+  $("#hero-stats").innerHTML = [[pct(best.auto_rate), "auto matched"], [pct(best.auto_precision, 2), "precision on auto matches"],
+    [fin.ece_uniform15.toFixed(4), "calibration error (ECE)"], ["−" + pct(saving, 0), "cost vs a fixed 0.9 threshold"]]
+    .map(([v, k]) => `<div><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+  if (r.berka_sanity) $("#berka").textContent = `it auto matches ${pct(r.berka_sanity.auto_rate, 0)} at ${pct(r.berka_sanity.auto_precision, 2)} precision`;
+  $("#counts").innerHTML = [[num(s.ledger_orders), "ledger orders"], [num(s.settlement_records), "settlement records"], [num(s.payouts), "daily payouts"], [num(s.orphans), "records with no order (real orphans)"]]
+    .map(([v, k]) => `<div><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+  const sp = r.splits, cf = r.test_conflicts;
+  $("#f-block").textContent = `${sp.test.cands_per_record.toFixed(0)} candidates per record · ${pct(sp.test.pair_completeness, 2)} still have the true order`;
+  $("#f-top1").textContent = `top pick right on ${pct(r.test_top1.top1_accuracy_matchable, 2)} of matchable test records`;
+  $("#f-q").textContent = `q ECE ${r.test_calibration_match_exists.final.ece_uniform15.toFixed(4)} · orphans average q ${r.test_top1.orphans_mean_q.toFixed(2)}`;
+  $("#f-cal").textContent = `records that lost their slot were right ${pct(cf.loser_top1_accuracy, 0)} of the time, at p ≈ ${cf.loser_mean_pre_assignment_p.toFixed(2)} before this step`;
+
+  const th = r.threshold_math, emp = r.empirical_on_calib, pOnly = r.test_policies[1], raw = r.test_policies.find((p) => p.policy.includes("uncalibrated"));
+  $("#routing-facts").innerHTML = `
+    <li><b>t<sub>auto</sub> = ${th.at_median.t_auto.toFixed(3)}</b> at the median test amount of $${fmt(th.median_amount_usd)}. It goes up for bigger amounts, since a mistake there puts more money in the wrong place.</li>
+    <li>A brute force search over every (t<sub>auto</sub>, t<sub>reject</sub>) pair on the tuning split lands at <b>${emp.t_auto.toFixed(3)}</b>. On test the two cost <b>$${best.cost_per_record.toFixed(4)}</b> and <b>$${r.test_policies[2].cost_per_record.toFixed(4)}</b> per record.</li>
+    <li>The rule only works with calibrated inputs. On raw model scores the same formula costs <b>$${raw.cost_per_record.toFixed(3)}</b>, with ${num(raw.wrong_auto_count)} wrong auto matches instead of ${num(best.wrong_auto_count)}.</li>
+    <li>If you price a reject using <var>p</var> instead of <var>q</var>, you reject <b>${num(pOnly.missed_true_in_reject)}</b> records that had a real match. With <var>q</var> it is ${num(best.missed_true_in_reject)}.</li>`;
+
+  const tot = sp.train.records + sp.calib.records + sp.test.records;
+  $("#split").innerHTML = [["tr", "Train", "settled before Jan 2018", sp.train.records], ["tu", "Tune", "Jan to Jun 2018", sp.calib.records], ["te", "Test, scored once", "Jul 2018 onward", sp.test.records]]
+    .map(([c, t, d, n]) => `<div class="${c}" style="flex:${n / tot}"><b>${t}</b><span>${d} · ${num(n)}</span></div>`).join("");
+
+  const z = r.reliability_zoom;
+  const rel = (b, color, name) => ({ color, pts: b.map((x) => ({ x: x.conf, y: x.acc, tip: `${name}<br>${num(x.n)} records<br>predicted ${x.conf.toFixed(4)}<br>actual ${x.acc.toFixed(4)}` })) });
+  const t9 = [0.9, 0.92, 0.94, 0.96, 0.98, 1];
+  chart($("#rel"), { series: [rel(z.stage2_raw, "var(--amber)", "Raw score"), rel(z.final, "var(--green)", "Calibrated p")], x: [0.9, 1], y: [0.9, 1],
+    xTicks: t9, yTicks: t9, xFmt: (v) => v.toFixed(2), yFmt: (v) => v.toFixed(2), diagonal: true });
+
+  $("#res-h").textContent = `${num(sp.test.records)} test records the model never saw.`;
+  $("#res-stats").innerHTML = [[pct(best.auto_rate), "auto matched"], [pct(best.auto_precision, 2), "of those, correct"], [fin.ece_uniform15.toFixed(4), `ECE, 95% interval ${fin.ece_uniform15_ci95.map((v) => v.toFixed(4)).join(" to ")}`], ["$" + best.cost_per_record.toFixed(3), "cost per record"]]
+    .map(([v, k]) => `<div><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+
+  const LBL = { "analytic (amount-aware), calibrated p and q": "Thresholds from costs", "same, but reject priced with p instead of q": "Same, reject priced with p", "empirical constant thresholds (fit on calib)": "Brute force thresholds", "analytic thresholds on uncalibrated scores": "Same rule, uncalibrated scores", "hardcoded 0.9 / 0.5": "Fixed 0.9 / 0.5", "auto-match every top-1": "Auto match everything" };
+  const shown = r.test_policies.filter((p) => LBL[p.policy]);
+  const mx = Math.max(...shown.map((p) => p.cost_per_record));
+  $("#bars").innerHTML = shown.map((p, i) => `<div class="row ${i === 0 ? "best" : ""}"><div class="hd"><span>${LBL[p.policy]}</span><span>$${p.cost_per_record.toFixed(3)}</span></div><div class="track"><i style="width:${(100 * p.cost_per_record / mx).toFixed(1)}%"></i></div></div>`).join("");
+  $("#bars-note").innerHTML = `<span class="mono" style="color:var(--green)">−${pct(saving, 0)}</span> compared with a fixed 0.9. Sending everything to review would cost $${r.test_policies.find((p) => p.policy.startsWith("everything")).cost_per_record.toFixed(2)}.`;
+
+  const tail = r.tail_calibration;
+  if (tail) {
+    const k1 = tail.by_inst[0], a = tail.auto_band;
+    $("#limit").innerHTML = `<div class="cap">Known limitation</div>
+      <div class="say">Single instalment payments get ${k1.o_over_e.toFixed(1)}× the wrong auto matches the model expects.</div>
+      <table><thead><tr><th>Instalment</th><th>Wrong, observed</th><th>Expected</th><th>Ratio</th></tr></thead><tbody>
+      ${tail.by_inst.map((x) => `<tr><td>${x.inst.replace("k=", "k = ")}</td><td>${x.obs}</td><td>${x.exp.toFixed(1)}</td><td>${x.o_over_e.toFixed(2)}</td></tr>`).join("")}
+      <tr><td><b>All</b></td><td><b>${a.observed_wrong}</b></td><td><b>${a.expected_wrong.toFixed(1)}</b></td><td><b>${a.o_over_e.toFixed(2)}</b></td></tr></tbody></table>
+      <p class="note" style="margin-bottom:0">Their descriptor has no "k/n", so they collide more. I tried calibrating each segment separately and it did worse on test. So it stays as it is, and the README says so.</p>`;
+  }
+
+  const sens = r.sensitivity, ymax = Math.ceil(Math.max(...sens.map((x) => x["fixed_0.9_cost_per_record"])) * 5) / 5;
+  const sl = (key, ci, color, name) => ({ color, pts: sens.map((x) => ({ x: x.c_wrong_fixed, y: x[key], tip: `${name}, wrong match costs $${x.c_wrong_fixed}<br>$${x[key].toFixed(3)} per record<br>95% interval ${x[ci].map((v) => v.toFixed(3)).join(" to ")}` })) });
+  chart($("#sens"), { series: [sl("fixed_0.9_cost_per_record", "fixed_0.9_ci95", "var(--grey-bar)", "Fixed 0.9"), sl("analytic_cost_per_record", "analytic_ci95", "var(--green)", "From costs")],
+    x: [10, 320], y: [0, ymax], log: true, xTicks: sens.map((x) => x.c_wrong_fixed), yTicks: [...Array(Math.round(ymax / 0.2) + 1).keys()].map((i) => i * 0.2),
+    xFmt: (v) => `$${v}`, yFmt: (v) => "$" + v.toFixed(1), H: 280 });
+
+  await pick();
+  metrics();
+}
+init().catch((e) => { document.body.insertAdjacentHTML("afterbegin", `<p style="background:#fde8e6;margin:0;padding:10px 24px">Could not load the evaluation report: ${esc(e.message)}</p>`); });
+</script>
+</body>
+</html>

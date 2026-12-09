@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+data/raw/
+data/derived/
+reports/*.pkl
+reports/*.npz
+reports/*.npy
+*.db
+.playwright-mcp/
+.claude/
+.pytest_cache/
+.ruff_cache/

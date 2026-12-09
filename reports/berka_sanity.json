@@ -1,0 +1,8 @@
+{
+  "test_records": 68769,
+  "top1_accuracy": 0.9993020110805741,
+  "ece_quantile15": 0.00012721095470906029,
+  "auto_rate": 1.0,
+  "auto_precision": 0.9993020110805741,
+  "cost_per_record": 0.028361616426005903
+}

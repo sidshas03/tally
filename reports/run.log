@@ -1,0 +1,17 @@
+   Building tally @ file:///Users/alphaskynet/Library/Application%20Support/Claude/scratch-workspaces/b234b151-e400-45e3-a292-e059dd2f9ff1/79d8bc8a-5a6c-4897-9999-49cdcdf2892a/scratch-2026-12-09-90f5a1
+      Built tally @ file:///Users/alphaskynet/Library/Application%20Support/Claude/scratch-workspaces/b234b151-e400-45e3-a292-e059dd2f9ff1/79d8bc8a-5a6c-4897-9999-49cdcdf2892a/scratch-2026-12-09-90f5a1
+Uninstalled 1 package in 1ms
+Installed 1 package in 2ms
+[23:45:11] candidates for train: 88088 records
+[23:45:22] candidates for calib: 108638 records
+[23:45:39] candidates for test: 93656 records
+[23:45:54] stage-1 out-of-fold on train
+[23:47:35] stage-2 and match-exists fit
+[23:47:37] stage-1 final fit
+[23:48:11] calibrator chosen: isotonic
+[23:48:12] test replay
+[23:48:35] policy replays
+[23:49:03] sensitivity
+[23:49:49] naive baselines
+[23:49:53] done
+exit 0

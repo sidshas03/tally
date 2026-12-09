@@ -1,0 +1,922 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tally · Ops console</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23272b36'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='17' font-weight='600' fill='%23f7f5ef' text-anchor='middle'%3ET%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: oklch(0.975 0.008 85); --card: oklch(0.99 0.004 85); --sunken: oklch(0.948 0.01 85); --hover: oklch(0.962 0.01 85);
+  --line: oklch(0.89 0.01 85); --line-2: oklch(0.83 0.012 85);
+  --ink: oklch(0.2 0.015 260); --ink-2: oklch(0.48 0.015 260); --ink-3: oklch(0.62 0.012 260);
+  --green: oklch(0.42 0.09 165); --green-soft: oklch(0.93 0.045 165); --green-bar: oklch(0.55 0.1 165);
+  --amber: oklch(0.55 0.12 60); --amber-soft: oklch(0.96 0.035 75); --amber-bar: oklch(0.76 0.13 72);
+  --red: oklch(0.52 0.16 25); --red-soft: oklch(0.95 0.03 25); --red-bar: oklch(0.62 0.15 25);
+  --blue: oklch(0.48 0.1 250); --blue-soft: oklch(0.95 0.025 250);
+  --s-raw: oklch(0.65 0.13 60);
+  --serif: "Newsreader", ui-serif, Georgia, serif;
+  --sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --hdr: 56px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font: 14px/1.5 var(--sans); color: var(--ink); background: var(--bg); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: inherit; }
+.mono { font-family: var(--mono); font-size: 12.5px; }
+.muted { color: var(--ink-2); } .faint { color: var(--ink-3); }
+.num { text-align: right; }
+[hidden] { display: none !important; }
+.cap { font: 500 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+.cap.g { color: var(--green); }
+kbd { font: 11px var(--mono); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--card); color: var(--ink-2); }
+
+/* header, shared with the case study */
+header.top { position: sticky; top: 0; z-index: 30; height: var(--hdr); background: color-mix(in oklch, var(--bg) 90%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+header.top .in { display: flex; align-items: center; height: 100%; padding: 0 24px; gap: 28px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 500; text-decoration: none; font-size: 15px; white-space: nowrap; }
+.logo b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; background: var(--ink); color: var(--bg); font: 600 12px var(--mono); }
+.logo span { color: var(--ink-3); font-weight: 400; }
+header.top nav { display: flex; gap: 4px; height: 100%; }
+header.top nav a { display: flex; align-items: center; gap: 7px; padding: 0 12px; text-decoration: none; color: var(--ink-2); font-size: 14.5px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+header.top nav a:hover { color: var(--ink); }
+header.top nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--green); }
+header.top nav a .c { font: 500 11px var(--mono); background: var(--amber-soft); color: var(--amber); border-radius: 9px; padding: 1px 7px; }
+header.top nav a .c:empty { display: none; }
+.live { margin-left: auto; display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.live .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green-bar); box-shadow: 0 0 0 3px var(--green-soft); display: inline-block; margin-right: 7px; }
+.live .dot.off { background: var(--red-bar); box-shadow: 0 0 0 3px var(--red-soft); }
+.live a { text-decoration: none; color: var(--ink-2); }
+.live a:hover { color: var(--ink); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); padding: 7px 13px; border-radius: 6px; font-weight: 500; font-size: 13.5px; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover { background: var(--green); border-color: var(--green); }
+.btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line-2); }
+.btn.ghost:hover { border-color: var(--ink); background: var(--card); }
+.btn.sm { padding: 3px 9px; font-size: 12.5px; }
+.btn[disabled] { opacity: .45; cursor: default; pointer-events: none; }
+.btn kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .6; }
+
+/* status chips */
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; white-space: nowrap; }
+.st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.st.auto_match { color: var(--green); } .st.human_review { color: var(--amber); } .st.reject { color: var(--red); } .st.resolved { color: var(--blue); }
+.tag { display: inline-block; font: 500 10.5px var(--mono); letter-spacing: .06em; text-transform: uppercase; border-radius: 3px; padding: 1px 6px; white-space: nowrap; }
+.tag.ok { background: var(--green-soft); color: var(--green); } .tag.bad { background: var(--red-soft); color: var(--red); }
+.tag.info { background: var(--blue-soft); color: var(--blue); } .tag.mute { background: var(--sunken); color: var(--ink-2); }
+
+/* ---------- queue ---------- */
+.app { display: grid; grid-template-columns: 300px minmax(0, 1fr); height: calc(100vh - var(--hdr)); }
+.plist { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.plist .hd { padding: 18px 18px 12px; display: flex; align-items: center; gap: 10px; }
+.plist .hd h2 { margin: 0; font: 400 22px var(--serif); flex: 1; }
+.plist select { border: 1px solid var(--line); background: var(--card); border-radius: 5px; padding: 3px 6px; font-size: 13px; }
+.plist .sub { padding: 0 18px 12px; font-size: 12.5px; color: var(--ink-3); border-bottom: 1px solid var(--line); }
+.plist .scroll { overflow: auto; flex: 1; }
+.pitem { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 12px 18px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 2px solid transparent; }
+.pitem:hover { background: var(--hover); }
+.pitem.on { background: var(--card); border-left-color: var(--green); }
+.pitem .d { font-weight: 500; }
+.pitem .a { font: 12.5px var(--mono); text-align: right; }
+.pitem .r { font-size: 12.5px; color: var(--ink-3); }
+.pitem .w { text-align: right; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+.main > * { flex-shrink: 0; }
+.phead { padding: 28px 32px 0; }
+.phead .k { display: flex; align-items: center; gap: 12px; }
+.phead h1 { font: 400 36px/1.1 var(--serif); letter-spacing: -.02em; margin: 10px 0 6px; }
+.phead .meta { color: var(--ink-2); }
+.phead .tools { margin-left: auto; display: flex; gap: 16px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.phead label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.phead input[type=checkbox] { accent-color: var(--green); }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); border-radius: 8px; background: var(--card); margin: 22px 32px 0; overflow: hidden; }
+.kpis > div { padding: 16px 18px; border-left: 1px solid var(--line); min-width: 0; }
+.kpis > div:first-child { border-left: 0; }
+.kpis .v { font: 400 28px/1.1 var(--serif); margin-top: 6px; }
+.kpis .s { font-size: 12.5px; color: var(--ink-3); margin-top: 4px; }
+.kpis .prog { height: 4px; border-radius: 2px; background: var(--sunken); margin-top: 10px; overflow: hidden; }
+.kpis .prog i { display: block; height: 100%; background: var(--blue); border-radius: 2px; transition: width .3s; }
+.stack { display: flex; gap: 2px; height: 8px; margin: 14px 32px 0; }
+.stack i { border-radius: 2px; }
+.replay { margin: 10px 32px 0; font-size: 12.5px; color: var(--ink-3); }
+.tabs { display: flex; gap: 2px; margin: 22px 32px 0; border-bottom: 1px solid var(--line); align-items: flex-end; }
+.tabs button { border: 0; background: none; padding: 8px 12px; cursor: pointer; color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px; font-size: 14px; white-space: nowrap; }
+.tabs button:hover { color: var(--ink); }
+.tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 500; }
+.tabs .c { font: 11.5px var(--mono); color: var(--ink-3); margin-left: 6px; }
+.tabs .hint { margin-left: auto; padding-bottom: 9px; font-size: 12px; color: var(--ink-3); display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.grid { padding: 0 32px 40px; }
+table { border-collapse: collapse; width: 100%; }
+.grid th { position: sticky; top: 0; background: var(--bg); z-index: 1; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 12px 10px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.grid th.num { text-align: right; }
+.grid td { padding: 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.grid tbody tr { cursor: pointer; }
+.grid tbody tr:hover td { background: var(--hover); }
+.grid tbody tr.on td { background: var(--card); }
+.grid tbody tr.on td:first-child { box-shadow: inset 2px 0 0 var(--green); }
+.grid tbody tr.done td, .grid tbody tr.done td .mono { color: var(--ink-3); }
+.grid .empty td { text-align: center; color: var(--ink-3); padding: 48px; cursor: default; }
+.pbar { display: inline-flex; align-items: center; gap: 8px; }
+.pbar s { display: inline-block; width: 44px; height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.pbar s i { display: block; height: 100%; background: var(--ink-2); }
+.moved { font-size: 11.5px; color: var(--ink-3); margin-left: 6px; }
+
+/* drawer */
+.drawer { position: fixed; top: var(--hdr); right: 0; bottom: 0; width: min(600px, 100vw); background: var(--card); border-left: 1px solid var(--line); box-shadow: -24px 0 48px -32px oklch(0.2 0.02 260 / .35); z-index: 20; display: flex; flex-direction: column; }
+.drawer .dh { padding: 20px 24px 16px; border-bottom: 1px solid var(--line); }
+.drawer .dh .row { display: flex; align-items: center; gap: 12px; }
+.drawer .dh h3 { margin: 6px 0 2px; font: 400 26px/1.2 var(--serif); }
+.drawer .dh .x { margin-left: auto; border: 0; background: none; font-size: 22px; line-height: 1; cursor: pointer; color: var(--ink-3); padding: 4px; }
+.drawer .dh .x:hover { color: var(--ink); }
+.drawer .db { overflow: auto; flex: 1; }
+.drawer section { padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.drawer section > .cap { margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+.drawer p { margin: 8px 0 0; color: var(--ink-2); }
+.drawer td, .drawer th { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.drawer th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.drawer th.num, .drawer td.num { text-align: right; }
+.drawer td:first-child, .drawer th:first-child { padding-left: 0; }
+.drawer td:last-child, .drawer th:last-child { padding-right: 0; }
+.cmp td:first-child { color: var(--ink-3); width: 90px; }
+.cost tr.pick td { font-weight: 500; }
+.cost tr.pick td:first-child::before { content: "→ "; color: var(--green); }
+.cands tr.prop td { background: var(--green-soft); }
+.cands tr.prop td:first-child { box-shadow: inset 2px 0 0 var(--green); padding-left: 8px; }
+.cands td { font-size: 13px; white-space: nowrap; vertical-align: middle; }
+.cands td .sub { display: flex; gap: 4px; margin-top: 3px; }
+.cands .share { display: inline-block; width: 36px; height: 4px; background: var(--sunken); border-radius: 2px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
+.cands .share i { display: block; height: 100%; background: var(--green-bar); }
+.act { background: var(--bg); }
+.act .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.act textarea { width: 100%; resize: vertical; min-height: 38px; border: 1px solid var(--line); background: var(--card); border-radius: 6px; padding: 7px 9px; font-size: 13px; }
+.act textarea:focus { outline: none; border-color: var(--green); }
+.err { color: var(--red); font-size: 13px; margin-top: 10px; }
+.res { border: 1px solid oklch(0.85 0.05 250); background: var(--blue-soft); border-radius: 6px; padding: 12px 14px; color: var(--ink); }
+.res b { font-weight: 500; }
+.trail { list-style: none; margin: 0; padding: 0; }
+.trail li { position: relative; padding: 0 0 14px 22px; font-size: 13px; color: var(--ink-2); }
+.trail li::before { content: ""; position: absolute; left: 3px; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); }
+.trail li.h::before { background: var(--blue); }
+.trail li::after { content: ""; position: absolute; left: 6px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+.trail li:last-child::after { display: none; }
+.trail b { color: var(--ink); font-weight: 500; }
+.je td { font-size: 12.5px; }
+.je tfoot td { font-weight: 500; border-bottom: 0; }
+
+/* ---------- document pages ---------- */
+.doc { max-width: 1104px; margin: 0 auto; padding: 56px 24px 96px; }
+.doc .intro { display: grid; grid-template-columns: 220px minmax(0, 1fr); margin-bottom: 8px; }
+.doc .kick { font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink-2); padding-top: 18px; }
+.doc .kick b { color: var(--green); font-weight: 500; }
+.doc h1 { font: 400 52px/1.05 var(--serif); letter-spacing: -.025em; margin: 0; }
+.doc h1 em { color: var(--green); }
+.doc .lede { font-size: 17px; color: var(--ink-2); max-width: 680px; margin: 20px 0 0; }
+.blk { display: grid; grid-template-columns: 220px minmax(0, 1fr); border-top: 1px solid var(--line); padding: 48px 0 0; margin-top: 48px; }
+.blk > .kick { padding-top: 10px; position: sticky; top: calc(var(--hdr) + 24px); align-self: start; }
+.blk h2 { font: 400 30px/1.2 var(--serif); letter-spacing: -.015em; margin: 0 0 12px; }
+.blk h3 { font: 400 21px/1.3 var(--serif); margin: 36px 0 8px; }
+.blk p { color: var(--ink-2); max-width: 700px; margin: 0 0 14px; }
+.box { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 20px 22px; }
+.figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: 1px solid var(--line); background: var(--card); border-radius: 8px; overflow: hidden; margin-top: 36px; }
+.figs > div { padding: 18px 20px; border-left: 1px solid var(--line); min-width: 0; }
+.figs > div:first-child { border-left: 0; }
+.figs .v { font: 400 30px/1.1 var(--serif); margin: 6px 0 4px; }
+.figs .s { font-size: 12.5px; color: var(--ink-3); }
+.dt { font-size: 13.5px; margin-top: 18px; }
+.dt th { font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-2); white-space: nowrap; }
+.dt th.num { text-align: right; }
+.dt td { padding: 9px 10px; border-bottom: 1px solid var(--line); }
+.dt tr.hl td { background: var(--green-soft); font-weight: 500; }
+.dt td:first-child, .dt th:first-child { padding-left: 0; }
+.dt tr.hl td:first-child { padding-left: 10px; }
+.note { font-size: 13px; color: var(--ink-3); margin-top: 10px; max-width: 700px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
+.chart { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 16px 18px 12px; min-width: 0; }
+.chart .cap { margin-bottom: 10px; }
+.legend { display: flex; gap: 18px; font-size: 12.5px; color: var(--ink-2); margin-top: 10px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+svg { display: block; width: 100%; height: auto; }
+svg text { font: 10.5px var(--sans); fill: var(--ink-3); }
+
+/* policy */
+.costs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.costs label { display: block; font-weight: 500; font-size: 13.5px; }
+.costs small { display: block; color: var(--ink-3); font-size: 12.5px; margin-top: 8px; line-height: 1.4; }
+.inp { display: flex; align-items: center; border: 1px solid var(--line); background: var(--bg); border-radius: 6px; margin-top: 8px; }
+.inp span { padding: 0 0 0 10px; color: var(--ink-3); font-family: var(--mono); }
+.inp input { border: 0; background: none; padding: 8px 10px 8px 6px; width: 100%; font: 15px var(--mono); outline: none; }
+.inp:focus-within { border-color: var(--green); }
+.changed { margin-left: 12px; font-size: 13px; color: var(--amber); }
+.formula { font: 13px/1.75 var(--mono); white-space: pre; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px 24px; margin-top: 16px; }
+.formula b { color: var(--green); font-weight: 500; }
+.rule2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+
+/* journal */
+.jbar { display: flex; gap: 10px; align-items: center; margin-top: 32px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--card); }
+.seg button { border: 0; background: none; padding: 6px 12px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--line-2); }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.jbar input { border: 1px solid var(--line-2); background: var(--card); border-radius: 6px; padding: 6px 10px; font: 13px var(--mono); width: 260px; }
+.jbar input:focus { outline: none; border-color: var(--green); }
+.jt td { white-space: nowrap; }
+.jt tbody tr.e { cursor: pointer; }
+.jt tbody tr.e:hover td { background: var(--hover); }
+.jt tr.body td { background: var(--sunken); padding: 0; }
+.jt pre { margin: 0; padding: 14px 16px; font: 12px/1.6 var(--mono); white-space: pre-wrap; max-height: 360px; overflow: auto; }
+.src { font: 11.5px var(--mono); color: var(--ink-3); }
+
+.tip { position: fixed; pointer-events: none; z-index: 50; background: var(--ink); color: var(--bg); font-size: 12px; padding: 6px 9px; border-radius: 4px; display: none; white-space: nowrap; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(12px); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 13.5px; opacity: 0; transition: .2s; z-index: 60; pointer-events: none; }
+.toast.on { opacity: 1; transform: translateX(-50%); }
+.toast .mono { color: oklch(0.85 0.08 165); }
+
+@media (max-width: 1180px) {
+  .kpis, .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kpis > div:nth-child(4), .figs > div:nth-child(4) { border-left: 0; }
+  .kpis > div:nth-child(n+4), .figs > div:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .costs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live .meta, .tabs .hint { display: none; }
+}
+@media (max-width: 860px) {
+  header.top .in { gap: 12px; padding: 0 14px; }
+  header.top nav a { padding: 0 6px; font-size: 13.5px; }
+  .logo span, .live { display: none; }
+  header.top nav { overflow-x: auto; scrollbar-width: none; flex: 1; min-width: 0; }
+  .kpis, .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 16px; margin-right: 16px; }
+  .figs { margin-left: 0; margin-right: 0; }
+  .kpis > div, .figs > div { border-left: 1px solid var(--line) !important; border-top: 1px solid var(--line); }
+  .kpis > div:nth-child(odd), .figs > div:nth-child(odd) { border-left: 0 !important; }
+  .kpis > div:nth-child(-n+2), .figs > div:nth-child(-n+2) { border-top: 0; }
+  .phead, .grid { padding-left: 16px; padding-right: 16px; }
+  .stack, .replay, .tabs { margin-left: 16px; margin-right: 16px; }
+  .tabs { overflow-x: auto; }
+  .jbar input { width: 100%; }
+  .app { grid-template-columns: 1fr; height: auto; }
+  .plist { max-height: 240px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .doc .intro, .blk { grid-template-columns: 1fr; }
+  .doc h1 { font-size: 38px; }
+  .blk > .kick { position: static; margin-bottom: 14px; }
+  .charts, .rule2 { grid-template-columns: 1fr; }
+  .grid, .doc { overflow-x: auto; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="in">
+  <a class="logo" href="/"><b>T</b>Tally <span>/ console</span></a>
+  <nav>
+    <a href="#queue" data-view="queue">Review queue <span class="c" id="nav-open"></span></a>
+    <a href="#policy" data-view="policy">Policy</a>
+    <a href="#evaluation" data-view="evaluation">Evaluation</a>
+    <a href="#journal" data-view="journal">Journal</a>
+  </nav>
+  <div class="live"><span id="health"><span class="dot"></span>Connecting…</span><a href="/">Case study ↗</a></div>
+</div></header>
+
+<!-- ============ Review queue ============ -->
+<div class="app" id="v-queue">
+  <aside class="plist">
+    <div class="hd"><h2>Payouts</h2>
+      <select id="rail" aria-label="Filter by rail"><option value="">All rails</option><option value="CARD">Card</option><option value="BOLETO">Boleto</option></select></div>
+    <div class="sub">Test period, July 2018 onward. Replayed in settlement order.</div>
+    <div class="scroll" id="plist"></div>
+  </aside>
+  <div class="main" id="main">
+    <div class="phead">
+      <div class="k"><span class="cap g" id="ph-k">Payout</span>
+        <div class="tools"><label><input type="checkbox" id="truth" checked> Show ground truth</label></div></div>
+      <h1 id="ph-id">Select a payout</h1>
+      <div class="meta" id="ph-meta"></div>
+    </div>
+    <div class="kpis" id="kpis" hidden></div>
+    <div class="stack" id="stack" hidden></div>
+    <div class="replay" id="replay" hidden></div>
+    <div class="tabs" id="tabs" role="tablist" hidden></div>
+    <div class="grid"><table><thead id="ghead"></thead><tbody id="gbody"></tbody></table></div>
+  </div>
+</div>
+<aside class="drawer" id="drawer" hidden></aside>
+
+<!-- ============ Policy ============ -->
+<div class="doc" id="v-policy" hidden>
+  <div class="intro"><div class="kick"><b>02</b> · Policy</div>
+    <div><h1>The thresholds come <em>from the costs.</em></h1>
+      <p class="lede">Each record gets the action with the lowest expected cost. Change a cost and every threshold moves with it. The open payout gets routed again, but only in your browser. The service carries on with the costs it was started with.</p></div></div>
+
+  <div class="blk"><div class="kick">Costs</div><div>
+    <h2>What each outcome costs</h2>
+    <div class="costs">
+      <div class="box"><label for="c_review">Human review</label><div class="inp"><span>$</span><input id="c_review" type="number" step="0.5" min="0"></div><small>Analyst time to confirm or fix one record.</small></div>
+      <div class="box"><label for="c_miss">Rejecting a real match</label><div class="inp"><span>$</span><input id="c_miss" type="number" step="0.5" min="0"></div><small>Cash sits unreconciled and gets chased later.</small></div>
+      <div class="box"><label for="c_wrong_fixed">Wrong auto match</label><div class="inp"><span>$</span><input id="c_wrong_fixed" type="number" step="1" min="0"></div><small>Finding and reversing a bad posting after close.</small></div>
+      <div class="box"><label for="c_wrong_rate">plus share of amount</label><div class="inp"><span>×</span><input id="c_wrong_rate" type="number" step="0.005" min="0"></div><small>The more money goes to the wrong place, the more it costs.</small></div>
+    </div>
+    <p style="margin-top:16px"><button class="btn ghost" id="reset">Reset to service defaults</button><span class="changed" id="changed" hidden>Differs from the running service</span></p>
+  </div></div>
+
+  <div class="blk"><div class="kick">Derivation</div><div>
+    <h2>Setting the expected costs equal</h2>
+    <p><i>p</i> is the calibrated probability that the proposed order is right, <i>q</i> that the record has any ledger match, <i>a</i> the amount in USD.</p>
+    <div class="formula" id="formula"></div>
+  </div></div>
+
+  <div class="blk"><div class="kick">By amount</div><div>
+    <h2>Bigger amounts need more confidence</h2>
+    <div class="rule2">
+      <div class="chart"><div class="cap">t_auto against amount</div><div id="t-curve"></div></div>
+      <table class="dt" id="t-amounts" style="margin-top:0"></table>
+    </div>
+  </div></div>
+
+  <div class="blk"><div class="kick">Effect</div><div>
+    <h2>On the open payout</h2>
+    <div id="effect"><p>Open a payout in the review queue first.</p></div>
+  </div></div>
+</div>
+
+<!-- ============ Evaluation ============ -->
+<div class="doc" id="v-evaluation" hidden>
+  <div class="intro"><div class="kick"><b>03</b> · Evaluation</div>
+    <div><h1>Scored once, on <em>data it never saw.</em></h1><p class="lede" id="ev-lede">Loading…</p></div></div>
+  <div class="figs" id="ev-figures"></div>
+
+  <div class="blk"><div class="kick">Calibration</div><div>
+    <h2>Does the confidence hold up?</h2>
+    <p>A score is calibrated if, among records scored 0.95, about 95% are right. The thresholds are only correct if this holds.</p>
+    <div class="charts">
+      <div class="chart"><div class="cap">All scores · 15 equal width bins</div><div id="rel-full"></div></div>
+      <div class="chart"><div class="cap">Above 0.9 · 12 equal mass bins</div><div id="rel-zoom"></div></div>
+    </div>
+    <div class="legend"><span><i style="background:var(--green)"></i>Final (isotonic, after slot assignment)</span><span><i style="background:var(--s-raw)"></i>Stage 2 raw</span><span><i style="background:var(--ink-3)"></i>Perfect calibration</span></div>
+    <p class="note">Left: point area follows bin count. Most records sit above 0.95, so the low bins are small and noisy. Right: the range where routing decisions are made.</p>
+    <table class="dt" id="t-calib"></table>
+    <p class="note" id="calib-cap"></p>
+    <h3>Where it is still off</h3>
+    <p>ECE averages over every record, and most are near 1.0, which hides the tail that costs money. Here are the wrong auto matches we saw against what the model expected, by instalment number:</p>
+    <table class="dt" id="t-tail"></table>
+    <p class="note">Single instalment payments have no "k/n" in the descriptor, so they collide more. I tried calibrating each segment separately and it did worse on test. The k ≥ 7 segments are just too small for isotonic regression.</p>
+  </div></div>
+
+  <div class="blk"><div class="kick">Policies</div><div>
+    <h2>What each policy costs</h2>
+    <p>Test payouts replayed in settlement order. Each policy is replayed separately, because whatever it auto matches changes which ledger slots are free for later payouts.</p>
+    <div style="overflow-x:auto"><table class="dt" id="t-policy"></table></div>
+  </div></div>
+
+  <div class="blk"><div class="kick">Sensitivity</div><div>
+    <h2>The cost of a mistake</h2>
+    <p>The threshold from the cost model moves with the cost of a wrong match. A fixed 0.9 stays put, so it gets worse as mistakes get costlier.</p>
+    <div class="rule2">
+      <div class="chart"><div class="cap">Cost per record by fixed cost of a wrong match</div><div id="sens-chart"></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Threshold from costs</span><span><i style="background:var(--s-raw)"></i>Fixed 0.9 / 0.5</span></div></div>
+      <table class="dt" id="t-sens" style="margin-top:0"></table>
+    </div>
+  </div></div>
+
+  <div class="blk"><div class="kick">Baselines</div><div>
+    <h2>Against the usual first version</h2>
+    <table class="dt" id="t-base"></table>
+    <p class="note">The rules rows are a tolerance matcher with no fee or FX model. The amount alone can't identify an order, because a 12 day window has thousands of them. Berka is a bank where statements and ledger agree exactly. It checks that the model doesn't make up doubt where there is none.</p>
+  </div></div>
+</div>
+
+<!-- ============ Journal ============ -->
+<div class="doc" id="v-journal" hidden>
+  <div class="intro"><div class="kick"><b>04</b> · Journal</div>
+    <div><h1>Every decision, <em>on the record.</em></h1>
+      <p class="lede">The service writes each model decision and each analyst resolution to a SQLite journal that is only ever added to, keyed on record, input hash and model fingerprint. If a record is sent again you get the stored answer back, and a ledger slot can be taken only once.</p></div></div>
+  <div class="figs" id="j-figs"></div>
+  <div class="jbar">
+    <div class="seg" id="j-kind"><button data-k="" aria-pressed="true">All</button><button data-k="model" aria-pressed="false">Model</button><button data-k="human" aria-pressed="false">Analyst</button></div>
+    <input id="j-q" placeholder="Filter by record, e.g. ST-0259432" aria-label="Filter by record id">
+    <button class="btn ghost" id="j-refresh">Refresh</button>
+    <span class="faint" style="font-size:13px;margin-left:auto">Newest first. Click a row for the stored body.</span>
+  </div>
+  <div style="overflow-x:auto"><table class="dt jt"><thead><tr><th class="num">#</th><th>Time</th><th>Record</th><th>Source</th><th>Outcome</th><th>Order</th><th class="num">p</th><th>Input hash</th></tr></thead><tbody id="j-body"></tbody></table></div>
+  <p style="margin-top:16px"><button class="btn ghost" id="j-more" hidden>Load older</button></p>
+</div>
+
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const fmt = (x, d = 2) => Number(x).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = (x, d = 1) => (100 * x).toFixed(d) + "%";
+const num = (x) => Number(x).toLocaleString("en-US");
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const day = (iso, month = "short") => new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month, year: "numeric" });
+const clock = (t) => new Date(t * 1000).toLocaleTimeString("en-GB");
+async function getJSON(u, o) {
+  const r = await fetch(u, o), b = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(b.detail || r.statusText), { status: r.status });
+  return b;
+}
+const BUCKETS = ["auto_match", "human_review", "reject"];
+const NAME = { auto_match: "Auto match", human_review: "Review", reject: "Reject", resolved: "Resolved" };
+const RAIL = { CREDIT: "Credit", DEBIT: "Debit", BOLETO: "Boleto" };
+const BAR = { auto_match: "--green-bar", human_review: "--amber-bar", reject: "--red-bar" };
+const REASON = {
+  scored: "Scored against the candidate orders.",
+  slot_contested: "A more confident record, in this payout or an earlier one, already took this order's instalment slot.",
+  no_candidate: "No ledger order passed blocking (date window, rail, amount ratio).",
+};
+const COST_KEYS = ["c_review", "c_wrong_fixed", "c_wrong_rate", "c_miss"];
+const state = { defaults: null, pays: [], payout: null, data: null, queue: "human_review", sel: null, report: null, cands: {}, trail: {}, view: "queue" };
+
+function toast(html) { const t = $("#toast"); t.innerHTML = html; t.classList.add("on"); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("on"), 2600); }
+
+/* routing, same rule as routing.py */
+const costs = () => Object.fromEntries(COST_KEYS.map((k) => [k, parseFloat($("#" + k).value) || 0]));
+const cWrong = (c, a) => c.c_wrong_fixed + c.c_wrong_rate * a;
+function route(p, q, a, c) {
+  const e = [(1 - p) * cWrong(c, a), c.c_review, q * c.c_miss];
+  return { bucket: BUCKETS[e.indexOf(Math.min(...e))], e };
+}
+function realized(b, row, c) {
+  if (b === "auto_match") return row.truth.correct ? 0 : cWrong(c, row.decision.amount_usd);
+  if (b === "human_review") return c.c_review;
+  return row.truth.true_ref != null ? c.c_miss : 0;
+}
+const median = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : 0; };
+const needsHuman = (r) => r.bucket !== "auto_match";
+const resolvedOK = (r) => r.resolution && ((r.resolution.match?.order_ref ?? null) === r.truth.true_ref);
+
+/* ---------- views ---------- */
+const VIEWS = ["queue", "policy", "evaluation", "journal"];
+function show(view) {
+  if (view === "payouts") view = "queue";
+  if (!VIEWS.includes(view)) view = "queue";
+  state.view = view;
+  for (const v of VIEWS) $("#v-" + v).hidden = v !== view;
+  $$("header.top nav a").forEach((a) => a.dataset.view === view ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  $("#drawer").hidden = view !== "queue" || state.sel == null;
+  if (view === "queue" && state.sel != null) renderDrawer();
+  if (view !== "queue") window.scrollTo(0, 0);
+  if (view === "evaluation") loadEval();
+  if (view === "policy") renderPolicy();
+  if (view === "journal") loadJournal(true);
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+
+async function health() {
+  try {
+    const [h, m] = await Promise.all([getJSON("/health"), fetch("/metrics").then((r) => r.text())]);
+    const mt = Object.fromEntries(m.trim().split("\n").map((l) => l.split(" ")));
+    $("#health").innerHTML = `<span class="dot"></span>Service live <span class="meta faint">· model <span class="mono">${esc(h.model_fp.slice(0, 8))}</span> · ${num(+mt.tally_decisions_total)} decisions · ${num(+mt.tally_resolved_total)} resolved</span>`;
+  } catch { $("#health").innerHTML = `<span class="dot off"></span>Service unreachable`; }
+}
+
+/* ---------- payout list ---------- */
+function renderList() {
+  const rail = $("#rail").value;
+  $("#plist").innerHTML = state.pays.filter((p) => !rail || p.payout_id.endsWith(rail)).map((p) => `
+    <div class="pitem ${p.payout_id === state.payout ? "on" : ""}" data-id="${p.payout_id}">
+      <div class="d">${day(p.settle_date)}</div><div class="a">R$ ${fmt(p.amount_brl_cents / 100, 0)}</div>
+      <div class="r">${p.payout_id.endsWith("CARD") ? "Card" : "Boleto"} · ${p.n} records${p.orphans ? ` · ${p.orphans} orphan${p.orphans > 1 ? "s" : ""}` : ""}</div>
+      <div class="w">${p.open == null ? "" : p.open ? `<span class="tag mute">${p.open} open</span>` : `<span class="tag ok">cleared</span>`}</div>
+    </div>`).join("");
+}
+$("#rail").addEventListener("change", renderList);
+$("#plist").addEventListener("click", (e) => { const it = e.target.closest("[data-id]"); if (it) openPayout(it.dataset.id); });
+
+async function openPayout(id) {
+  state.payout = id; state.sel = null; state.data = null; $("#drawer").hidden = true;
+  renderList();
+  $("#ph-k").textContent = `Payout · ${id}`; $("#ph-id").textContent = "Reconciling…"; $("#ph-meta").textContent = "Scoring each settlement record against the ledger.";
+  for (const k of ["kpis", "stack", "replay", "tabs"]) $("#" + k).hidden = true;
+  $("#ghead").innerHTML = ""; $("#gbody").innerHTML = "";
+  try { state.data = await getJSON(`/demo/payouts/${id}/reconcile`, { method: "POST" }); }
+  catch (e) { $("#ph-meta").textContent = "Failed: " + e.message; return; }
+  state.data.rows.forEach((r, i) => { r.i = i; r.server = r.decision.bucket; });
+  const n = (b) => state.data.rows.filter((r) => r.server === b && !r.resolution).length;
+  state.queue = n("human_review") ? "human_review" : n("reject") ? "reject" : "auto_match";
+  renderPayout(); health();
+}
+
+function counts(rows) {
+  const n = Object.fromEntries(BUCKETS.map((b) => [b, rows.filter((r) => r.bucket === b).length]));
+  const human = rows.filter(needsHuman), done = human.filter((r) => r.resolution).length;
+  return { n, human: human.length, done, open: human.length - done };
+}
+
+function renderPayout() {
+  if (!state.data) return;
+  const c = costs(), rows = state.data.rows, truth = $("#truth").checked;
+  for (const r of rows) Object.assign(r, route(r.decision.confidence, r.decision.match_exists, r.decision.amount_usd, c));
+  const pay = state.pays.find((p) => p.payout_id === state.payout);
+  const { n, human, done, open } = counts(rows);
+  if (pay && pay.open !== open) { pay.open = open; renderList(); }
+  $("#nav-open").textContent = open || "";
+  $("#ph-id").textContent = `${day(rows[0].record.settle_date, "long")}, ${state.payout.endsWith("CARD") ? "card" : "boleto"} payout`;
+  $("#ph-meta").textContent = `${rows.length} settlement records · R$ ${fmt(state.data.amount_brl_cents / 100)} net of fees`;
+
+  const exp = rows.reduce((s, r) => s + Math.min(...r.e), 0);
+  const real = rows.reduce((s, r) => s + realized(r.bucket, r, c), 0);
+  const wrong = rows.filter((r) => r.bucket === "auto_match" && !r.truth.correct).length;
+  const okRes = rows.filter((r) => r.resolution && resolvedOK(r)).length;
+  $("#kpis").hidden = false;
+  $("#kpis").innerHTML = `
+    <div><div class="cap">Auto matched</div><div class="v">${n.auto_match}</div><div class="s">${pct(n.auto_match / rows.length, 0)} of records${truth ? ` · ${wrong} wrong` : ""}</div></div>
+    <div><div class="cap">To review</div><div class="v">${n.human_review}</div><div class="s">unsure which order</div></div>
+    <div><div class="cap">Rejected</div><div class="v">${n.reject}</div><div class="s">likely no ledger order</div></div>
+    <div><div class="cap">Expected cost</div><div class="v">$${fmt(exp)}</div><div class="s">${truth ? `realized $${fmt(real)}` : `$${fmt(exp / rows.length, 3)} per record`}</div></div>
+    <div><div class="cap">Worked</div><div class="v">${done}<span class="faint" style="font-size:.6em"> / ${human}</span></div>
+      <div class="prog"><i style="width:${human ? (100 * done / human) : 100}%"></i></div>
+      <div class="s">${open ? `${open} open` : "queue cleared"}${truth && done ? ` · ${okRes} of ${done} right` : ""}</div></div>`;
+  $("#stack").hidden = false;
+  $("#stack").innerHTML = BUCKETS.filter((b) => n[b]).map((b) => `<i style="flex:${n[b]};background:var(${BAR[b]})" title="${NAME[b]}: ${n[b]}"></i>`).join("");
+  $("#replay").hidden = false;
+  $("#replay").textContent = `Replayed against the ledger as it stood when this payout arrived: ${num(state.data.slots_taken_before)} instalment slots already settled by earlier payouts.`;
+
+  const tabs = [["human_review", "Needs review", rows.filter((r) => r.bucket === "human_review" && !r.resolution).length],
+                ["reject", "Rejected", rows.filter((r) => r.bucket === "reject" && !r.resolution).length],
+                ["resolved", "Resolved", done], ["auto_match", "Auto matched", n.auto_match], ["all", "All", rows.length]];
+  $("#tabs").hidden = false;
+  $("#tabs").innerHTML = tabs.map(([k, l, c2]) => `<button role="tab" data-q="${k}" aria-selected="${state.queue === k}">${l}<span class="c">${c2}</span></button>`).join("") +
+    `<span class="hint"><kbd>j</kbd><kbd>k</kbd> move <kbd>a</kbd> accept <kbd>x</kbd> no match <kbd>esc</kbd> close</span>`;
+
+  $("#ghead").innerHTML = `<tr><th>Record</th><th>Rail</th><th class="num">Inst.</th><th class="num">Net R$</th><th>Descriptor</th><th>Order</th><th class="num">p</th><th class="num">q</th><th>Status</th>${truth ? "<th>Truth</th>" : ""}</tr>`;
+  const vis = visible();
+  $("#gbody").innerHTML = vis.length ? vis.map((r) => {
+    const d = r.decision, m = d.match, res = r.resolution;
+    let t = r.truth.true_ref == null ? (m && r.bucket === "auto_match" ? `<span class="tag bad">orphan, matched</span>` : `<span class="tag mute">orphan</span>`)
+      : r.truth.correct ? `<span class="tag ok">correct</span>` : `<span class="tag bad">wrong</span>`;
+    if (res) t = resolvedOK(r) ? `<span class="tag ok">analyst right</span>` : `<span class="tag bad">analyst wrong</span>`;
+    const status = res ? `<span class="st resolved">${res.decision === "match" ? "Matched by analyst" : "No match, analyst"}</span>`
+      : `<span class="st ${r.bucket}">${NAME[r.bucket]}</span>${r.bucket !== r.server ? `<span class="moved">was ${NAME[r.server].toLowerCase()}</span>` : ""}`;
+    const order = res ? res.match?.order_ref : m?.order_ref;
+    return `<tr data-i="${r.i}" class="${state.sel === r.i ? "on" : ""} ${res ? "done" : ""}">
+      <td class="mono">${esc(r.record.record_id)}</td><td>${RAIL[r.record.method]}</td>
+      <td class="num">${r.record.inst_no}/${r.record.inst_total}</td><td class="num">${fmt(r.record.net_brl_cents / 100)}</td>
+      <td class="mono">${esc(r.record.descriptor)}</td>
+      <td class="mono">${order ? esc(order) : `<span class="faint">none</span>`}</td>
+      <td class="num"><span class="pbar"><s><i style="width:${(100 * d.confidence).toFixed(1)}%"></i></s>${d.confidence.toFixed(3)}</span></td>
+      <td class="num">${d.match_exists.toFixed(3)}</td>
+      <td>${status}</td>${truth ? `<td>${t}</td>` : ""}</tr>`;
+  }).join("") : `<tr class="empty"><td colspan="10">${["human_review", "reject"].includes(state.queue) ? "Nothing left here. This queue is cleared." : "Nothing in this view."}</td></tr>`;
+  if (state.sel != null && state.view === "queue") renderDrawer();
+}
+
+function visible() {
+  const rows = state.data.rows, q = state.queue;
+  if (q === "all") return rows;
+  if (q === "resolved") return rows.filter((r) => r.resolution);
+  if (q === "auto_match") return rows.filter((r) => r.bucket === q);
+  // open queues are worked least certain first
+  return rows.filter((r) => r.bucket === q && !r.resolution).sort((a, b) => a.decision.confidence - b.decision.confidence);
+}
+
+$("#tabs").addEventListener("click", (e) => { const b = e.target.closest("button[data-q]"); if (b) { state.queue = b.dataset.q; renderPayout(); } });
+$("#gbody").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-i]"); if (tr) select(+tr.dataset.i); });
+$("#truth").addEventListener("change", renderPayout);
+
+function select(i) {
+  state.sel = i; renderPayout();
+  $(`#gbody tr[data-i="${i}"]`)?.scrollIntoView({ block: "nearest" });
+}
+function closeDrawer() { state.sel = null; $("#drawer").hidden = true; renderPayout(); }
+function step(dir) {
+  const vis = visible(); if (!vis.length) return;
+  const at = vis.findIndex((r) => r.i === state.sel);
+  select(vis[at < 0 ? 0 : Math.max(0, Math.min(vis.length - 1, at + dir))].i);
+}
+document.addEventListener("keydown", (e) => {
+  if (state.view !== "queue" || !state.data || e.target.matches?.("input, select, textarea") || e.metaKey || e.ctrlKey) return;
+  if (e.key === "Escape") return closeDrawer();
+  if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); step(1); }
+  if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); step(-1); }
+  if (e.key === "a") $("#act-accept")?.click();
+  if (e.key === "x") $("#act-none")?.click();
+});
+
+/* ---------- record drawer ---------- */
+async function loadSide(rid) {
+  if (loadSide.busy?.has(rid)) return;
+  (loadSide.busy ??= new Set()).add(rid);
+  const jobs = [];
+  if (!state.cands[rid]) jobs.push(getJSON(`/demo/records/${rid}/candidates?k=5`).then((x) => { state.cands[rid] = x; }).catch(() => { state.cands[rid] = { candidates: [], error: true }; }));
+  if (!state.trail[rid]) jobs.push(getJSON(`/v1/journal?record_id=${encodeURIComponent(rid)}&limit=20`).then((x) => { state.trail[rid] = x.entries; }).catch(() => { state.trail[rid] = []; }));
+  await Promise.all(jobs);
+  loadSide.busy.delete(rid);
+  if (state.view === "queue" && state.sel != null && state.data?.rows[state.sel].record.record_id === rid) renderDrawer();
+}
+
+function renderDrawer() {
+  const r = state.data.rows[state.sel], d = r.decision, rec = r.record, led = r.ledger, c = costs();
+  const a = d.amount_usd, cw = cWrong(c, a), truth = $("#truth").checked, res = r.resolution;
+  const rid = rec.record_id, cand = state.cands[rid], trail = state.trail[rid];
+  if (!cand || !trail) loadSide(rid);
+  const lag = led ? Math.round((new Date(rec.settle_date) - new Date(led.booked_date)) / 864e5) : null;
+  const city = rec.descriptor.replace(/^(CARTAO|BOLETO)\s+(\d+\/\d+\s+)?/, "");
+  const cmp = led ? [
+    ["Date", `settled ${day(rec.settle_date)}`, `booked ${day(led.booked_date)}<br><span class="faint">${lag} days earlier</span>`],
+    ["Amount", `R$ ${fmt(rec.net_brl_cents / 100)} net<br><span class="faint">≈ $${fmt(a)}</span>`, `$${fmt(led.expected_usd)} order<br><span class="faint">$${fmt(led.expected_usd / rec.inst_total)} per instalment, gross</span>`],
+    ["Instalment", `${rec.inst_no} of ${rec.inst_total}`, `up to ${led.max_inst}`],
+    ["City", `<span class="mono">${esc(city)}</span>`, esc(led.customer_city)],
+    ["Rail", RAIL[rec.method], esc(led.methods.replaceAll("_", " "))],
+  ] : [];
+  const opts = [["auto_match", "(1 − p) · C_wrong", `(1 − ${d.confidence.toFixed(4)}) · ${fmt(cw)}`],
+                ["human_review", "C_review", fmt(c.c_review)],
+                ["reject", "q · C_miss", `${d.match_exists.toFixed(4)} · ${fmt(c.c_miss)}`]];
+  const tA = 1 - c.c_review / cw, tR = c.c_review / c.c_miss, je = d.journal_entry;
+  const canAct = needsHuman(r) && !res;
+  const propTaken = !!(d.match && cand?.candidates.find((x) => x.order_ref === d.match.order_ref)?.slot_taken);
+
+  const candRows = !cand ? `<tr><td colspan="6" class="faint">Loading candidates…</td></tr>`
+    : !cand.candidates.length ? `<tr><td colspan="6" class="faint">No order passed blocking for this record.</td></tr>`
+    : cand.candidates.map((x) => {
+      const prop = d.match && x.order_ref === d.match.order_ref, isTrue = truth && x.order_ref === cand.true_ref;
+      return `<tr class="${prop ? "prop" : ""}">
+        <td><span class="mono">${esc(x.order_ref)}</span>${(prop || isTrue || x.slot_taken || !x.inst_match) ? `<div class="sub">${prop ? `<span class="tag ok">proposed</span>` : ""}${isTrue ? `<span class="tag info">true</span>` : ""}${x.slot_taken ? `<span class="tag mute">slot taken</span>` : ""}${x.inst_match ? "" : `<span class="tag mute" title="order allows fewer instalments">inst ≠</span>`}</div>` : ""}</td>
+        <td style="white-space:normal">${esc(x.customer_city)}</td><td class="num">${x.lag_days}d</td><td class="num">${x.amount_ratio.toFixed(3)}</td>
+        <td><span class="share"><i style="width:${(100 * x.share).toFixed(0)}%"></i></span>${pct(x.share, 0)}</td>
+        <td class="num">${canAct ? `<button class="btn ghost sm" data-pick="${esc(x.order_ref)}" ${x.slot_taken ? "disabled" : ""}>Match</button>` : ""}</td></tr>`;
+    }).join("");
+  const otherTrue = cand && truth && cand.true_ref && !cand.candidates.some((x) => x.order_ref === cand.true_ref);
+
+  const trailHtml = !trail ? `<li>Loading…</li>` : !trail.length ? `<li>No journal entries yet.</li>` : [...trail].reverse().map((e) => {
+    const b = e.body;
+    return e.model_fp === "human"
+      ? `<li class="h"><b>#${e.seq} · Analyst</b> ${b.decision === "match" ? `matched <span class="mono">${esc(b.match.order_ref)}</span>` : "marked no match"} · ${clock(e.decided_at)}${b.note ? `<br>“${esc(b.note)}”` : ""}</li>`
+      : `<li><b>#${e.seq} · Model ${esc(e.model_fp.slice(0, 8))}</b> routed to ${NAME[b.bucket].toLowerCase()} at p ${b.confidence.toFixed(4)} · ${clock(e.decided_at)}<br><span class="faint mono">input ${esc(e.input_hash)}</span></li>`;
+  }).join("");
+
+  $("#drawer").hidden = false;
+  $("#drawer").innerHTML = `
+    <div class="dh"><div class="row"><span class="cap">${esc(rid)} · ${RAIL[rec.method]} ${rec.inst_no}/${rec.inst_total}</span>
+      ${res ? `<span class="st resolved">Resolved</span>` : `<span class="st ${r.bucket}">${NAME[r.bucket]}</span>`}<button class="x" aria-label="Close" id="dclose">×</button></div>
+      <h3>R$ ${fmt(rec.net_brl_cents / 100)} <span class="faint" style="font-size:.65em">≈ $${fmt(a)}</span></h3>
+      <div class="mono faint">${esc(rec.descriptor)} · settled ${day(rec.settle_date)}</div></div>
+    <div class="db">
+    ${canAct ? `<section class="act"><div class="cap g">Your decision</div>
+      <textarea id="act-note" placeholder="Note for the journal (optional)"></textarea>
+      <div class="row">
+        ${d.match ? `<button class="btn" id="act-accept" ${propTaken ? "disabled" : ""}>Accept ${esc(d.match.order_ref)} <kbd>a</kbd></button>` : ""}
+        <button class="btn ghost" id="act-none">No match <kbd>x</kbd></button>
+        <span class="faint" style="font-size:12.5px;align-self:center">or pick another candidate below</span>
+      </div>${propTaken ? `<p>The proposed order's instalment ${rec.inst_no} is already settled, so it cannot be accepted. This is why the model routed it here.</p>` : ""}<div class="err" id="act-err" hidden></div></section>` : ""}
+    ${res ? `<section><div class="res"><b>${res.decision === "match" ? `Matched to <span class="mono">${esc(res.match.order_ref)}</span>` : "No ledger match"}</b> by ${esc(res.analyst)} at ${clock(res.decided_at)}.
+      ${res.note ? `<br>“${esc(res.note)}”` : ""}${truth ? `<br>${resolvedOK(r) ? "Agrees with ground truth." : `Ground truth is ${r.truth.true_ref ? `<span class="mono">${esc(r.truth.true_ref)}</span>` : "no match"}.`}` : ""}</div></section>` : ""}
+    <section><div class="cap">Candidates · ranked by pair score</div>
+      <table class="cands"><thead><tr><th>Order</th><th>City</th><th class="num">Lag</th><th class="num">Ratio</th><th>Score share</th><th></th></tr></thead><tbody>${candRows}</tbody></table>
+      ${otherTrue ? `<p>Ground truth <span class="mono">${esc(cand.true_ref)}</span> is outside the top five.</p>` : ""}
+      ${cand?.candidates.some((x) => x.slot_taken) ? `<p>“Slot taken”: that order's instalment ${rec.inst_no} was already settled by an earlier record or resolution.</p>` : ""}
+    </section>
+    <section><div class="cap">Record against ${led ? `<span class="mono" style="text-transform:none;letter-spacing:0">${esc(led.order_ref)}</span>` : "proposal"}</div>
+      ${led ? `<table class="cmp"><thead><tr><th></th><th>Settlement</th><th>Ledger</th></tr></thead><tbody>
+        ${cmp.map(([k, s, l]) => `<tr><td>${k}</td><td>${s}</td><td>${l}</td></tr>`).join("")}</tbody></table>`
+      : `<p style="margin:0">No order proposed. ${REASON[d.reason] || ""}</p>`}</section>
+    <section><div class="cap">Why the model chose ${NAME[r.server].toLowerCase()}</div>
+      <table class="cost"><tbody>
+        <tr><td>p, this order is right</td><td class="num mono">${d.confidence.toFixed(4)}</td></tr>
+        <tr><td>q, some order matches</td><td class="num mono">${d.match_exists.toFixed(4)}</td></tr></tbody></table>
+      <p>${REASON[d.reason] || esc(d.reason)}</p>
+      <table class="cost" style="margin-top:12px"><thead><tr><th>Action</th><th>Expected cost</th><th class="num">USD</th></tr></thead><tbody>
+        ${opts.map(([b, f, v], j) => `<tr class="${b === r.bucket ? "pick" : ""}"><td>${NAME[b]}</td><td class="mono">${f} = ${v}</td><td class="num mono">${fmt(r.e[j], 3)}</td></tr>`).join("")}</tbody></table>
+      <p>At $${fmt(a)}, an auto match needs p ≥ 1 − ${fmt(c.c_review)} / ${fmt(cw)} = <b>${tA.toFixed(4)}</b>. Reject needs q ≤ ${fmt(c.c_review)} / ${fmt(c.c_miss)} = <b>${tR.toFixed(4)}</b>.</p></section>
+    ${je ? `<section><div class="cap">Journal entry · USD cents</div>
+      <table class="je"><thead><tr><th>Account</th><th>Line</th><th class="num">Dr</th><th class="num">Cr</th></tr></thead><tbody>
+      ${je.map((l) => `<tr><td>${esc(l.account)}</td><td class="mono">${esc(l.line_id ?? "")}</td><td class="num mono">${l.debit || ""}</td><td class="num mono">${l.credit || ""}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>Total</td><td></td><td class="num mono">${je.reduce((s, l) => s + l.debit, 0)}</td><td class="num mono">${je.reduce((s, l) => s + l.credit, 0)}</td></tr></tfoot></table>
+      <p>The instalment relieves its share of the receivable, split across the order's item lines to the cent. The FX line takes the rate difference since booking.</p></section>` : ""}
+    <section><div class="cap">Audit trail · <a href="#journal" id="to-journal" style="color:var(--green);text-decoration:none">open in journal</a></div><ul class="trail">${trailHtml}</ul></section>
+    ${truth && !res ? `<section><div class="cap">Ground truth · evaluation only</div><p style="margin:0">${r.truth.true_ref == null ? "Orphan: no ledger order exists for this payment."
+      : `True order <span class="mono">${esc(r.truth.true_ref)}</span>. The model's proposal is <b>${r.truth.correct ? "correct" : "wrong"}</b>.`}</p></section>` : ""}
+    </div>`;
+  $("#dclose").onclick = closeDrawer;
+  $("#to-journal").onclick = () => { $("#j-q").value = rid; };
+  $("#act-accept")?.addEventListener("click", () => resolve(r, d.match.order_ref));
+  $("#act-none")?.addEventListener("click", () => resolve(r, null));
+  $$("#drawer [data-pick]").forEach((b) => b.addEventListener("click", () => resolve(r, b.dataset.pick)));
+}
+
+async function resolve(r, orderRef) {
+  const rec = r.record, note = $("#act-note")?.value.trim() || "";
+  const btns = $$("#drawer .act button, #drawer [data-pick]");
+  btns.forEach((b) => { b.disabled = true; });
+  try {
+    r.resolution = await getJSON(`/demo/records/${encodeURIComponent(rec.record_id)}/resolve`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ order_ref: orderRef, method: rec.method, inst_no: rec.inst_no, analyst: "you", note,
+                             model_bucket: r.server, model_order_ref: r.decision.match?.order_ref ?? null }) });
+  } catch (e) {
+    const el = $("#act-err");
+    if (el) { el.hidden = false; el.textContent = e.status === 409 ? `Refused by the service: ${e.message}.` : e.message; }
+    btns.forEach((b) => { b.disabled = false; });
+    return;
+  }
+  delete state.trail[rec.record_id]; state.cands = {};
+  toast(`${esc(rec.record_id)} → ${orderRef ? `<span class="mono">${esc(orderRef)}</span>` : "no match"} · written to the journal`);
+  health();
+  // move on to the next open record in the same queue, as an analyst would
+  const next = visible().find((x) => x.i !== r.i);
+  if (next) select(next.i); else renderPayout();
+}
+
+/* ---------- policy ---------- */
+function renderPolicy() {
+  if (!state.defaults) return;
+  const c = costs(), med = state.data ? median(state.data.rows.map((r) => r.decision.amount_usd)) : 7.52;
+  const cw = cWrong(c, med), tA = 1 - c.c_review / cw, tR = c.c_review / c.c_miss;
+  $("#formula").innerHTML =
+`E[auto]    = (1 − p) · C_wrong(a)       C_wrong(a) = ${fmt(c.c_wrong_fixed)} + ${c.c_wrong_rate} · a
+E[review]  = C_review                   = ${fmt(c.c_review)}
+E[reject]  = q · C_miss                 = q · ${fmt(c.c_miss)}
+
+take the smallest; setting them equal gives
+
+auto    if  p ≥ 1 − C_review / C_wrong(a)
+reject  if  q ≤ C_review / C_miss       = ${fmt(c.c_review)} / ${fmt(c.c_miss)} = <b>${tR.toFixed(4)}</b>
+
+at a = $${fmt(med)}, the median of ${state.data ? "the open payout" : "the test split"}:
+C_wrong = ${fmt(c.c_wrong_fixed)} + ${c.c_wrong_rate} · ${fmt(med)} = ${fmt(cw)}
+t_auto  = 1 − ${fmt(c.c_review)} / ${fmt(cw)} = <b>${tA.toFixed(4)}</b>` +
+    (tR < tA ? "" : `\n\nt_reject ≥ t_auto, so review never wins:\nauto iff p ≥ C_wrong / (C_wrong + C_miss) = <b>${(cw / (cw + c.c_miss)).toFixed(4)}</b>`);
+
+  const tAof = (x) => Math.max(0, 1 - c.c_review / cWrong(c, x));
+  $("#t-amounts").innerHTML = `<thead><tr><th class="num">Amount</th><th class="num">C_wrong</th><th class="num">t_auto</th><th class="num">Errors it accepts</th></tr></thead><tbody>` +
+    [5, 25, 100, 500, 2000].map((a) => `<tr><td class="num">$${fmt(a, 0)}</td><td class="num">$${fmt(cWrong(c, a))}</td><td class="num">${tAof(a).toFixed(4)}</td><td class="num">${pct(1 - tAof(a), 2)}</td></tr>`).join("") + "</tbody>";
+  const xs = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+  const y0 = Math.max(0, Math.floor(Math.min(...xs.map(tAof)) * 20) / 20);
+  lineChart($("#t-curve"), { series: [{ color: "var(--green)", pts: xs.map((x) => ({ x, y: tAof(x), tip: `$${num(x)}: t_auto ${tAof(x).toFixed(4)}` })) }], x: [1, 5000], y: [y0, 1], log: true,
+    xTicks: [1, 10, 100, 1000, 5000], yTicks: [y0, (y0 + 1) / 2, 1], xFmt: (v) => "$" + num(v), yFmt: (v) => v.toFixed(3), W: 460, H: 220 });
+
+  $("#changed").hidden = !COST_KEYS.some((k) => Math.abs(c[k] - state.defaults[k]) > 1e-9);
+  if (!state.data) return;
+  const rows = state.data.rows;
+  const cnt = (key) => Object.fromEntries(BUCKETS.map((b) => [b, rows.filter((r) => r[key] === b).length]));
+  const now = cnt("bucket"), was = cnt("server"), moved = rows.filter((r) => r.bucket !== r.server).length;
+  const expNow = rows.reduce((s, r) => s + Math.min(...r.e), 0);
+  $("#effect").innerHTML = `<p>Payout <span class="mono">${esc(state.payout)}</span>, ${rows.length} records. ${moved ? `<b>${moved}</b> record${moved > 1 ? "s" : ""} change bucket.` : "No record changes bucket."} Expected cost under these costs: <b>$${fmt(expNow)}</b>.</p>
+    <table class="dt" style="max-width:560px"><thead><tr><th></th>${BUCKETS.map((b) => `<th class="num">${NAME[b]}</th>`).join("")}</tr></thead><tbody>
+    <tr><td>Service costs</td>${BUCKETS.map((b) => `<td class="num">${was[b]}</td>`).join("")}</tr>
+    <tr class="hl"><td>These costs</td>${BUCKETS.map((b) => `<td class="num">${now[b]}</td>`).join("")}</tr></tbody></table>
+    <p class="note"><a href="#queue" style="color:var(--green)">Back to the queue</a> to see which records moved.</p>`;
+}
+const recost = () => { renderPayout(); renderPolicy(); };
+COST_KEYS.forEach((k) => $("#" + k).addEventListener("input", recost));
+$("#reset").addEventListener("click", () => { for (const k of COST_KEYS) $("#" + k).value = state.defaults[k]; recost(); });
+
+/* ---------- charts ---------- */
+function lineChart(el, { series, x, y, xTicks, yTicks, xFmt = String, yFmt = String, diagonal = false, sized = false, log = false, W = 460, H = 300 }) {
+  const m = { l: 40, r: 26, t: 10, b: 26 };
+  const tx = (v) => log ? Math.log(v) : v;
+  const sx = (v) => m.l + (tx(v) - tx(x[0])) / (tx(x[1]) - tx(x[0])) * (W - m.l - m.r);
+  const sy = (v) => H - m.b - (v - y[0]) / (y[1] - y[0]) * (H - m.t - m.b);
+  const maxN = sized ? Math.max(...series.flatMap((s) => s.pts.map((p) => p.n))) : 1;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for (const t of yTicks) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(t)}" y2="${sy(t)}" stroke="var(--line)"/><text x="${m.l - 7}" y="${sy(t) + 3.5}" text-anchor="end">${yFmt(t)}</text>`;
+  for (const t of xTicks) s += `<text x="${sx(t)}" y="${H - m.b + 17}" text-anchor="middle">${xFmt(t)}</text>`;
+  if (diagonal) s += `<line x1="${sx(x[0])}" y1="${sy(x[0])}" x2="${sx(x[1])}" y2="${sy(x[1])}" stroke="var(--ink-3)" stroke-dasharray="4 4"/>`;
+  const hits = [];
+  for (const ser of series) {
+    s += `<polyline fill="none" stroke="${ser.color}" stroke-width="2" stroke-linejoin="round" points="${ser.pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ")}"/>`;
+    for (const p of ser.pts) {
+      const r = sized ? 2.5 + 6 * Math.sqrt(p.n / maxN) : 4;
+      s += `<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${r}" fill="${ser.color}" stroke="var(--card)" stroke-width="2"/>`;
+      if (p.tip) hits.push(`<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${Math.max(r + 2, 10)}" fill="transparent" data-tip="${esc(p.tip)}"/>`);
+    }
+  }
+  el.innerHTML = s + hits.join("") + "</svg>";
+  el.querySelectorAll("[data-tip]").forEach((c) => {
+    c.addEventListener("mousemove", (e) => { const t = $("#tip"); t.innerHTML = c.dataset.tip; t.style.display = "block"; t.style.left = e.clientX + 12 + "px"; t.style.top = e.clientY + 12 + "px"; });
+    c.addEventListener("mouseleave", () => { $("#tip").style.display = "none"; });
+  });
+}
+
+/* ---------- evaluation ---------- */
+async function loadEval() {
+  if (state.report) return;
+  const r = state.report = await getJSON("/demo/report");
+  const fin = r.test_calibration.final_post_assignment, best = r.test_policies[0];
+  const fixed = r.test_policies.find((p) => p.policy.startsWith("hardcoded"));
+  const sp = r.splits;
+  $("#ev-lede").textContent = `Trained on settlements before January 2018, calibrated on January to June 2018, and tested once on ${num(sp.test.records)} records settled from July 2018. Ranges are 95% intervals from resampling whole payments.`;
+  $("#ev-figures").innerHTML = [
+    ["Auto matched", pct(best.auto_rate), `${pct(best.auto_precision, 2)} of them correct`],
+    ["Calibration error", fin.ece_uniform15.toFixed(4), `ECE, ${fin.ece_uniform15_ci95.map((x) => x.toFixed(4)).join(" to ")}`],
+    ["Cost per record", "$" + best.cost_per_record.toFixed(3), `fixed 0.9 costs $${fixed.cost_per_record.toFixed(3)}`],
+    ["Top-1 accuracy", pct(r.test_top1.top1_accuracy_matchable, 2), "records with a ledger match"],
+    ["Blocking recall", pct(sp.test.pair_completeness, 2), `${sp.test.cands_per_record.toFixed(0)} candidates per record`],
+  ].map(([k, v, s]) => `<div><div class="cap">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  const bins = r.test_reliability_bins, z = r.reliability_zoom;
+  const ser = (b, color, name) => ({ color, pts: b.map((x) => ({ x: x.conf, y: x.acc, n: x.n, tip: `${name}<br>n = ${num(x.n)}<br>mean p ${x.conf.toFixed(4)}<br>share correct ${x.acc.toFixed(4)}` })) });
+  const t01 = [0, .2, .4, .6, .8, 1], t09 = [.9, .92, .94, .96, .98, 1];
+  lineChart($("#rel-full"), { series: [ser(bins.stage2_raw, "var(--s-raw)", "Stage 2 raw"), ser(bins.final, "var(--green)", "Final")], x: [0, 1], y: [0, 1],
+    xTicks: t01, yTicks: t01, xFmt: (v) => v.toFixed(1), yFmt: (v) => v.toFixed(1), diagonal: true, sized: true });
+  lineChart($("#rel-zoom"), { series: [ser(z.stage2_raw, "var(--s-raw)", "Stage 2 raw"), ser(z.final, "var(--green)", "Final")], x: [0.9, 1], y: [0.9, 1],
+    xTicks: t09, yTicks: t09, xFmt: (v) => v.toFixed(2), yFmt: (v) => v.toFixed(2), diagonal: true });
+
+  const CAL = { stage1_top_prob_raw: "Stage 1, top pair probability", stage2_raw: "Stage 2, raw", stage2_platt: "Stage 2 + Platt", stage2_isotonic: "Stage 2 + isotonic", final_post_assignment: "Final, after slot assignment" };
+  $("#t-calib").innerHTML = `<thead><tr><th>Score</th><th class="num">ECE, equal width</th><th class="num">ECE, equal mass</th><th class="num">Brier</th><th class="num">Log loss</th></tr></thead><tbody>` +
+    Object.entries(r.test_calibration).map(([k, m]) => `<tr class="${k === "final_post_assignment" ? "hl" : ""}"><td>${CAL[k] || k}</td><td class="num">${m.ece_uniform15.toFixed(4)}</td><td class="num">${m.ece_quantile15.toFixed(4)}</td><td class="num">${m.brier.toFixed(4)}</td><td class="num">${m.log_loss.toFixed(4)}</td></tr>`).join("") + "</tbody>";
+  const cf = r.test_conflicts;
+  $("#calib-cap").textContent = `Isotonic beat Platt and identity on log loss over calibration payments kept aside for it. ${num(cf.records_losing_slot)} test records lost their slot to a more confident record. Their top candidate was right only ${pct(cf.loser_top1_accuracy, 0)} of the time, while their p before assignment was ${cf.loser_mean_pre_assignment_p.toFixed(2)}. That is why they get their own map.`;
+
+  const tail = r.tail_calibration;
+  if (tail) {
+    const t = tail.auto_band;
+    $("#t-tail").innerHTML = `<thead><tr><th>Instalment</th><th class="num">Auto matched</th><th class="num">Wrong, observed</th><th class="num">Wrong, expected</th><th class="num">Observed / expected</th></tr></thead><tbody>` +
+      tail.by_inst.map((s) => `<tr><td>${s.inst.replace("k=", "k = ")}</td><td class="num">${num(s.n)}</td><td class="num">${s.obs}</td><td class="num">${s.exp.toFixed(1)}</td><td class="num">${s.o_over_e.toFixed(2)}</td></tr>`).join("") +
+      `<tr class="hl"><td>All</td><td class="num">${num(t.records)}</td><td class="num">${t.observed_wrong}</td><td class="num">${t.expected_wrong.toFixed(1)}</td><td class="num">${t.o_over_e.toFixed(2)} <span class="faint">[${t.o_over_e_ci95.map((x) => x.toFixed(2)).join(", ")}]</span></td></tr></tbody>`;
+  }
+
+  $("#t-policy").innerHTML = `<thead><tr><th>Policy</th><th class="num">$ / record</th><th class="num">95% interval</th><th class="num">Auto</th><th class="num">Review</th><th class="num">Reject</th><th class="num">Auto precision</th><th class="num">Wrong autos</th><th class="num">Real matches rejected</th></tr></thead><tbody>` +
+    r.test_policies.map((p, i) => `<tr class="${i === 0 ? "hl" : ""}"><td>${esc(p.policy)}</td><td class="num">${p.cost_per_record.toFixed(3)}</td><td class="num faint">${p.cost_per_record_ci95.map((x) => x.toFixed(3)).join(" to ")}</td><td class="num">${pct(p.auto_rate)}</td><td class="num">${pct(p.review_rate)}</td><td class="num">${pct(p.reject_rate)}</td><td class="num">${p.auto_precision == null ? "n/a" : pct(p.auto_precision, 2)}</td><td class="num">${num(p.wrong_auto_count)}</td><td class="num">${num(p.missed_true_in_reject)}</td></tr>`).join("") + "</tbody>";
+
+  const sens = r.sensitivity;
+  const sline = (key, ci, color, name) => ({ color, pts: sens.map((s) => ({ x: s.c_wrong_fixed, y: s[key], tip: `${name}, wrong match $${s.c_wrong_fixed}<br>$${s[key].toFixed(3)} per record<br>[${s[ci].map((v) => v.toFixed(3)).join(", ")}]` })) });
+  const ymax = Math.ceil(Math.max(...sens.map((s) => s["fixed_0.9_cost_per_record"])) * 5) / 5;
+  lineChart($("#sens-chart"), { series: [sline("fixed_0.9_cost_per_record", "fixed_0.9_ci95", "var(--s-raw)", "Fixed 0.9"), sline("analytic_cost_per_record", "analytic_ci95", "var(--green)", "From costs")],
+    x: [10, 320], y: [0, ymax], log: true, xTicks: sens.map((s) => s.c_wrong_fixed), yTicks: [...Array(Math.round(ymax / 0.2) + 1).keys()].map((i) => i * 0.2),
+    xFmt: (v) => "$" + v, yFmt: (v) => "$" + v.toFixed(1), H: 260 });
+  $("#t-sens").innerHTML = `<thead><tr><th class="num">Wrong match</th><th class="num">t_auto</th><th class="num">From costs</th><th class="num">Fixed 0.9</th><th class="num">Saving</th></tr></thead><tbody>` +
+    sens.map((s) => `<tr><td class="num">$${s.c_wrong_fixed}</td><td class="num">${s.t_auto_at_median.toFixed(3)}</td><td class="num">${s.analytic_cost_per_record.toFixed(3)}</td><td class="num">${s["fixed_0.9_cost_per_record"].toFixed(3)}</td><td class="num">${pct(1 - s.analytic_cost_per_record / s["fixed_0.9_cost_per_record"], 0)}</td></tr>`).join("") + "</tbody>";
+
+  const nb = r.naive_rules_baseline_test, b = r.berka_sanity, po = r.payout_tieout_test;
+  $("#t-base").innerHTML = `<thead><tr><th>Check</th><th class="num">Result</th></tr></thead><tbody>` +
+    `<tr class="hl"><td>Tally: records auto matched correctly</td><td class="num">${pct(best.auto_rate * best.auto_precision, 1)} of all records</td></tr>` +
+    Object.entries(nb).map(([k, v]) => `<tr><td>Rules: ${k.startsWith("closest") ? "closest" : "only"} order within ±${(+k.split("_").pop() * 100).toFixed(1)}%, recall / precision</td><td class="num">${pct(v.recall, 1)} / ${pct(v.precision, 1)}</td></tr>`).join("") +
+    `<tr><td>Payouts where every record is a correct auto match</td><td class="num">${po.fully_auto_explained} of ${po.payouts}</td></tr>` +
+    (b ? `<tr><td>Berka control bank: auto rate / precision</td><td class="num">${pct(b.auto_rate)} / ${pct(b.auto_precision, 2)}</td></tr>` : "") + "</tbody>";
+}
+
+/* ---------- journal ---------- */
+const jstate = { kind: "", oldest: null, open: new Set() };
+async function loadJournal(reset) {
+  if (reset) jstate.oldest = null;
+  const q = new URLSearchParams({ limit: 50 });
+  if (jstate.kind) q.set("kind", jstate.kind);
+  const rid = $("#j-q").value.trim(); if (rid) q.set("record_id", rid);
+  if (!reset && jstate.oldest != null) q.set("before", jstate.oldest);
+  let j;
+  try { j = await getJSON("/v1/journal?" + q); } catch (e) { $("#j-body").innerHTML = `<tr><td colspan="8">${esc(e.message)}</td></tr>`; return; }
+  const t = j.totals, m = await fetch("/metrics").then((r) => r.text()).catch(() => "");
+  const mt = Object.fromEntries(m.trim().split("\n").filter(Boolean).map((l) => l.split(" ")));
+  const nb = +mt.tally_batches_total || 0;
+  $("#j-figs").innerHTML = [
+    ["Model decisions", num(t.model), "one per record, input and model"],
+    ["Analyst resolutions", num(t.human), "each with a note and the model's call"],
+    ["Slots taken", num(t.slots_taken), "a second claim gets 409"],
+    ["Replays served", num(+mt.tally_replayed_total || 0), "same input, stored answer"],
+    ["Batches scored", num(nb), nb ? `${fmt(1000 * (+mt.tally_batch_seconds_sum) / nb, 0)} ms mean` : "none yet"],
+  ].map(([k, v, s]) => `<div><div class="cap">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+  const rows = j.entries.map((e) => {
+    const b = e.body, human = e.model_fp === "human";
+    const outcome = human ? `<span class="st resolved">${b.decision === "match" ? "Matched" : "No match"}</span>` : `<span class="st ${b.bucket}">${NAME[b.bucket]}</span>`;
+    return `<tr class="e" data-seq="${e.seq}"><td class="num mono">${e.seq}</td><td class="mono">${clock(e.decided_at)}</td><td class="mono">${esc(e.record_id)}</td>
+      <td>${human ? `<span class="tag info">analyst</span> <span class="src">${esc(b.analyst)}</span>` : `<span class="tag mute">model</span> <span class="src">${esc(e.model_fp.slice(0, 8))}</span>`}</td>
+      <td>${outcome}${human && b.model_bucket ? ` <span class="src">model said ${NAME[b.model_bucket]?.toLowerCase() || esc(b.model_bucket)}</span>` : ""}</td>
+      <td class="mono">${b.match ? esc(b.match.order_ref) : `<span class="faint">none</span>`}</td>
+      <td class="num mono">${human ? "" : b.confidence.toFixed(4)}</td><td class="mono faint">${esc(e.input_hash)}</td></tr>
+      <tr class="body" data-for="${e.seq}" ${jstate.open.has(e.seq) ? "" : "hidden"}><td colspan="8"><pre>${esc(JSON.stringify(b, null, 2))}</pre></td></tr>`;
+  }).join("");
+  const empty = `<tr><td colspan="8" class="faint" style="padding:32px 0">No entries${rid ? ` for ${esc(rid)}` : ""}. Open a payout in the review queue, or resolve a record.</td></tr>`;
+  if (reset) $("#j-body").innerHTML = rows || empty; else $("#j-body").insertAdjacentHTML("beforeend", rows);
+  if (j.entries.length) jstate.oldest = j.entries[j.entries.length - 1].seq;
+  $("#j-more").hidden = j.entries.length < 50;
+}
+$("#j-body").addEventListener("click", (e) => {
+  const tr = e.target.closest("tr.e"); if (!tr) return;
+  const seq = +tr.dataset.seq, body = $(`#j-body tr[data-for="${seq}"]`);
+  body.hidden = !body.hidden;
+  if (body.hidden) jstate.open.delete(seq); else jstate.open.add(seq);
+});
+$("#j-kind").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  jstate.kind = b.dataset.k; $$("#j-kind button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  loadJournal(true);
+});
+let jt; $("#j-q").addEventListener("input", () => { clearTimeout(jt); jt = setTimeout(() => loadJournal(true), 250); });
+$("#j-refresh").addEventListener("click", () => loadJournal(true));
+$("#j-more").addEventListener("click", () => loadJournal(false));
+
+/* ---------- boot ---------- */
+async function init() {
+  health(); setInterval(health, 15000);
+  state.defaults = (await getJSON("/v1/policy")).cost_model;
+  for (const k of COST_KEYS) $("#" + k).value = state.defaults[k];
+  state.pays = await getJSON("/demo/payouts");
+  renderList();
+  show(location.hash.slice(1));
+  const start = state.pays.find((p) => p.payout_id === "PO-20181018-CARD") || state.pays.find((p) => p.payout_id.endsWith("CARD"));
+  if (start) {
+    await openPayout(start.payout_id);
+    $(`#plist [data-id="${start.payout_id}"]`)?.scrollIntoView({ block: "center" });
+  }
+}
+init();
+</script>
+</body>
+</html>

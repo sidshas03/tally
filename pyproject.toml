@@ -1,0 +1,44 @@
+[project]
+name = "tally"
+version = "0.1.0"
+description = "Calibrated, cost-aware transaction reconciliation (ledger vs acquirer settlement)"
+authors = [
+    { name = "Siddharthan P S", email = "sidshas03@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.166.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pyarrow>=26.0.1",
+    "pydantic>=2.14.4",
+    "rapidfuzz>=3.14.7",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "uvicorn>=0.56.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.8.17,<0.9.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]
+
+[project.scripts]
+tally = "tally.cli:main"
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "I"]
+# one-line ifs and lambdas assigned to names are used deliberately in the numeric code
+ignore = ["E701", "E702", "E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E501", "B905", "E401"]
